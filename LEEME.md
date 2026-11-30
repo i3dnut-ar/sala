@@ -1,14 +1,12 @@
-# i3dNut SALA — v2
+# i3dNut SALA — v3 (Fase 2A: compartir en la nube)
 
 Archivos (todos sueltos en la raíz del repositorio):
-- index.html → la app completa (HTML + CSS + JS, sin librerías externas)
-- sw.js → service worker v2 (hace que abra sin internet / Modo Avión)
-- manifest.webmanifest → datos para instalarla como app
-- icon-192.png, icon-512.png, apple-touch-icon.png → íconos (Android / iPhone)
-- logo-sala.png → logotipo del encabezado
+- index.html → la app completa
+- config.js → ⚙️ ÚNICO archivo a editar: tu SUPABASE_URL y tu clave pública
+- sw.js → service worker v3 (offline en Modo Avión; Supabase siempre por la red)
+- manifest.webmanifest, icon-192.png, icon-512.png, apple-touch-icon.png, logo-sala.png
+- supabase.sql → se pega UNA vez en Supabase → SQL Editor → Run
 
-Novedades v2: logo e íconos nuevos, el micrófono se apaga al terminar el ensayo,
-nombre automático con día de la semana ("Ensayo Lunes 30/11 - 21:00").
-
-Requisito: servirse por HTTPS (GitHub Pages).
-Para publicar una versión nueva: cambiá `i3dnut-sala-v2` por `v3` en sw.js.
+Seguridad: la clave de config.js es la "publishable"/"anon" (pública a propósito).
+NUNCA pegues la "secret" ni la "service_role".
+Para publicar una versión nueva: cambiá `i3dnut-sala-v3` por `v4` en sw.js.

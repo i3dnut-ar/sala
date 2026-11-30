@@ -1,13 +1,17 @@
 /* =========================================================
-   i3dNut SALA — Service Worker v2
-   Guarda la app en el teléfono la primera vez que se abre con internet.
-   Después abre siempre desde la caché: funciona en la sala sin señal (Modo Avión).
+   i3dNut SALA — Service Worker v3
+   - La app se guarda en el teléfono: abre sin señal (Modo Avión).
+   - Supabase (subidas, links compartidos, audios en la nube): SIEMPRE por la red
+     (NetworkOnly). Nunca se guarda en caché ni bloquea el modo offline.
+   - config.js: primero la red (para que tomes al instante los datos que pegues),
+     y si no hay señal, la copia guardada.
    Para publicar una versión nueva, cambiá el número de CACHE.
    ========================================================= */
-const CACHE = 'i3dnut-sala-v2';
+const CACHE = 'i3dnut-sala-v3';
 const ASSETS = [
   './',
   './index.html',
+  './config.js',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
@@ -24,7 +28,7 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// Activación: borra la caché de la v1 y toma el control de inmediato
+// Activación: borra las cachés v1/v2 y toma el control de inmediato
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
@@ -33,10 +37,29 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Pedidos: primero la caché (offline-first); si no está, se busca en la red y se guarda
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method !== 'GET' || !req.url.startsWith(self.location.origin)) return;
+  const url = new URL(req.url);
+
+  // 1) Supabase u otro dominio externo → NetworkOnly (el SW no intercepta nada)
+  if (url.hostname.endsWith('.supabase.co') || url.hostname.endsWith('.supabase.in')) return;
+  if (url.origin !== self.location.origin) return;
+  if (req.method !== 'GET') return;
+
+  // 2) config.js → red primero, caché si no hay señal
+  if (url.pathname.endsWith('/config.js')) {
+    event.respondWith(
+      fetch(req, { cache: 'no-store' })
+        .then((res) => {
+          if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./config.js', copy)); }
+          return res;
+        })
+        .catch(() => caches.match('./config.js'))
+    );
+    return;
+  }
+
+  // 3) Todo lo demás → caché primero (offline-first). Los links ?ensayo=ID abren el mismo index.html.
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;

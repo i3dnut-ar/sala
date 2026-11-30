@@ -14,6 +14,9 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>i3dNut SALA</title>
 
+<!-- ⚙️ Tus datos de Supabase van en config.js (es el único archivo a editar) -->
+<script src="config.js"></script>
+
 <!-- Aplica el skin guardado ANTES de pintar, para evitar un "flash" de colores -->
 <script>
   try { document.documentElement.dataset.skin = localStorage.getItem('i3dnut-skin') || 'fuego'; } catch (e) {}
@@ -174,6 +177,23 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
 .danger { background: transparent; border: 2px solid var(--clip); color: var(--clip); height: 52px; border-radius: 16px; font-weight: 800; }
 .storage { font-size: .8rem; color: var(--muted); text-align: center; }
 
+/* ---------- Nube (Fase 2A) ---------- */
+.cloud { display: flex; flex-direction: column; gap: 12px; }
+.cloud-btn { width: 100%; min-height: 64px; padding: 10px 14px; border-radius: 18px; background: var(--secondary); color: var(--on-secondary); font-weight: 900; font-size: 1.1rem; line-height: 1.2; }
+.cloud-btn.offline { background: transparent; border: 2px dashed var(--muted); color: var(--muted); font-size: 1rem; }
+.cloud-btn.busy { opacity: .7; }
+.cloud-url { font-size: .9rem; height: 48px; }
+.cloud-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
+.cloud-actions button { height: 54px; border-radius: 14px; font-weight: 900; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.cloud-actions .wa { background: #25D366; color: #052e16; }
+.link-btn { background: none; color: var(--muted); text-decoration: underline; font-size: .85rem; padding: 6px; align-self: center; }
+.dl-link { color: var(--secondary); font-weight: 800; text-decoration: none; font-size: .95rem; }
+.cta {
+  display: block; text-align: center; padding: 20px 18px; border-radius: var(--radius); text-decoration: none;
+  background: var(--primary); color: var(--on-primary); font-weight: 700; line-height: 1.4; font-size: 1.05rem;
+}
+.cta b { display: block; font-size: 1.25rem; font-weight: 900; margin-top: 4px; }
+
 /* ---------- Pie, toast y overlay ---------- */
 footer { text-align: center; padding: 18px 16px 22px; font-size: .85rem; color: var(--muted); border-top: 1px solid var(--line); }
 footer b { color: var(--primary); }
@@ -242,8 +262,31 @@ footer b { color: var(--primary); }
       <input id="detailName" class="name-input" type="text" maxlength="60" style="font-weight:800;font-size:1.2rem">
       <div id="detailMeta" class="meta"></div>
     </div>
+    <!-- ☁️ Subir y compartir (Fase 2A) -->
+    <div id="cloudBox" class="card cloud">
+      <button id="btnUpload" class="cloud-btn">☁️ Subir y Compartir Link</button>
+      <div id="cloudLinkBox" class="cloud hidden">
+        <div class="label">Link para la banda</div>
+        <input id="cloudUrl" class="name-input cloud-url" type="text" readonly>
+        <div class="cloud-actions">
+          <button id="btnCopy">📋 Copiar</button>
+          <button id="btnWaLink" class="wa">🟢 Enviar por WhatsApp</button>
+        </div>
+        <button id="btnReupload" class="link-btn">Volver a subir (crea un link nuevo)</button>
+      </div>
+    </div>
     <div id="segList" class="view"></div>
     <button id="btnDeleteSession" class="danger">🗑 Borrar este ensayo</button>
+  </section>
+  <!-- ========== VISTA DE ENSAYO COMPARTIDO (?ensayo=ID) ========== -->
+  <section id="viewShared" class="view hidden">
+    <div class="card">
+      <div class="label">🎧 Ensayo compartido</div>
+      <h2 id="sharedName" style="margin:8px 0 6px;font-size:1.4rem">Cargando…</h2>
+      <div id="sharedMeta" class="meta"></div>
+    </div>
+    <div id="sharedList" class="view"></div>
+    <a id="ctaApp" class="cta" href="./">¿Querés grabar los ensayos de tu banda sin internet?<b>Probá i3dNut SALA gratis</b></a>
   </section>
 </main>
 
@@ -261,7 +304,7 @@ footer b { color: var(--primary); }
   <button id="btnMic" class="btn-outline">🎤 Activar micrófono y medir nivel</button>
 </div>
 
-<footer>Desarrollado por <b>i3dNut®</b> · <span style="opacity:.6">v2</span></footer>
+<footer>Desarrollado por <b>i3dNut®</b> · <span style="opacity:.6">v3</span></footer>
 <div id="toast" class="toast"></div>
 <div id="overlay" class="overlay hidden"><span id="overlayText">Guardando…</span></div>
 
@@ -752,7 +795,7 @@ $('#btnPause').addEventListener('click', () => Rec.togglePause());
 $('#btnStop').addEventListener('click', () => Rec.finish());
 
 /* ---------------------- Navegación entre pantallas ---------------------- */
-const VIEWS = { ready: '#viewReady', recording: '#viewRecording', list: '#viewList', detail: '#viewDetail' };
+const VIEWS = { ready: '#viewReady', recording: '#viewRecording', list: '#viewList', detail: '#viewDetail', shared: '#viewShared' };
 function show(name) {
   Object.entries(VIEWS).forEach(([k, sel]) => $(sel).classList.toggle('hidden', k !== name));
   // El vúmetro acompaña a la pantalla de grabar y a la de grabando
@@ -761,6 +804,7 @@ function show(name) {
   $('#meterCard').classList.toggle('hidden', !(name === 'ready' || name === 'recording'));
   const busy = Rec.state !== 'idle';
   $('#btnList').disabled = busy;
+  $('#btnList').classList.toggle('hidden', name === 'shared');   // la vista compartida es limpia
   $('#btnList').textContent = name === 'list' || name === 'detail' ? '🎙' : '📁';
   $('#btnList').setAttribute('aria-label', name === 'list' || name === 'detail' ? 'Grabar' : 'Mis ensayos');
   if (name !== 'detail') releaseDetail();
@@ -843,6 +887,7 @@ async function openDetail(id) {
     card.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => segAction(b.dataset.act, seg.id, b, card)));
     box.appendChild(card);
   }
+  renderCloud();
   show('detail');
 }
 
@@ -957,6 +1002,202 @@ function encodeWav(buf) {
   return new Blob([out], { type: 'audio/wav' });
 }
 
+/* =====================================================================
+   ☁️ FASE 2A — Subir a Supabase y compartir link
+   Usa la API REST de Supabase directo con fetch (sin librerías externas).
+   ===================================================================== */
+const Cloud = {
+  url: ((window.I3D_CONFIG || {}).SUPABASE_URL || '').trim().replace(/\/+$/, ''),
+  key: ((window.I3D_CONFIG || {}).SUPABASE_ANON_KEY || '').trim(),
+  BUCKET: 'ensayos',
+  MAX_BYTES: 50 * 1024 * 1024,       // límite por archivo del plan gratis de Supabase
+
+  configured() { return /^https:\/\/.+/.test(this.url) && this.key.length > 20 && !this.key.includes('PEGAR_ACA'); },
+
+  /** Las claves nuevas (sb_publishable_…) van solo en "apikey"; las viejas (anon, eyJ…) también en Authorization */
+  headers(extra = {}) {
+    const h = { apikey: this.key, ...extra };
+    if (!this.key.startsWith('sb_')) h.Authorization = 'Bearer ' + this.key;
+    return h;
+  },
+
+  /** Código único e imposible de adivinar para el link */
+  newId() {
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    const r = crypto.getRandomValues(new Uint8Array(16));
+    return Array.from(r, b => abc[b % abc.length]).join('');
+  },
+
+  /** Nombre de archivo seguro para Storage (sin tildes ni símbolos) */
+  slug(s) {
+    return (s || 'tema').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).toLowerCase() || 'tema';
+  },
+
+  publicUrl(path) { return `${this.url}/storage/v1/object/public/${this.BUCKET}/${path}`; },
+
+  async check(res) {
+    if (res.ok) return res;
+    let msg = res.status + '';
+    try { const j = await res.json(); msg = j.message || j.error || j.msg || JSON.stringify(j); } catch (e) {}
+    const err = new Error(msg); err.status = res.status; throw err;
+  },
+
+  async uploadFile(path, blob) {
+    const res = await fetch(`${this.url}/storage/v1/object/${this.BUCKET}/${path}`, {
+      method: 'POST',
+      headers: this.headers({ 'Content-Type': blob.type || 'audio/mp4', 'x-upsert': 'false', 'cache-control': '31536000' }),
+      body: blob
+    });
+    await this.check(res);
+    return this.publicUrl(path);
+  },
+
+  async insertEnsayo(row) {
+    const res = await fetch(`${this.url}/rest/v1/ensayos`, {
+      method: 'POST',
+      headers: this.headers({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+      body: JSON.stringify(row)
+    });
+    await this.check(res);
+  },
+
+  async getEnsayo(id) {
+    const res = await fetch(`${this.url}/rest/v1/rpc/get_ensayo`, {
+      method: 'POST',
+      headers: this.headers({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ p_id: id })
+    });
+    await this.check(res);
+    return res.json();
+  },
+
+  shareLink(id) { return `${location.origin}${location.pathname}?ensayo=${encodeURIComponent(id)}`; }
+};
+
+const OFFLINE_MSG = '📵 Sin conexión — Salí de la sala para subir';
+let uploading = false;
+
+/** Pinta el botón / el link según haya internet y según si el ensayo ya se subió */
+function renderCloud() {
+  const s = Detail.session; if (!s) return;
+  const btn = $('#btnUpload');
+  const linked = !!(s.cloud && s.cloud.link);
+  $('#cloudLinkBox').classList.toggle('hidden', !linked);
+  btn.classList.toggle('hidden', linked);
+  if (linked) { $('#cloudUrl').value = s.cloud.link; return; }
+  if (uploading) return;
+  const offline = !navigator.onLine;
+  btn.classList.toggle('offline', offline);
+  btn.textContent = offline ? OFFLINE_MSG : '☁️ Subir y Compartir Link';
+}
+window.addEventListener('online', renderCloud);
+window.addEventListener('offline', renderCloud);
+
+async function uploadSession() {
+  const s = Detail.session; if (!s || uploading) return;
+  if (!navigator.onLine) { toast(OFFLINE_MSG, 3500); return; }
+  if (!Cloud.configured()) { toast('⚙️ Falta configurar Supabase en config.js', 5000); return; }
+
+  const items = [...Detail.items.values()].sort((a, b) => a.seg.index - b.seg.index);
+  if (!items.length) { toast('Este ensayo no tiene temas para subir'); return; }
+  const big = items.find(it => it.blob.size > Cloud.MAX_BYTES);
+  if (big) { toast(`⚠️ "${big.seg.name}" pesa más de 50 MB y no se puede subir. Marcá temas más cortos.`, 6000); return; }
+
+  uploading = true;
+  const btn = $('#btnUpload');
+  btn.classList.remove('offline'); btn.classList.add('busy');
+  const id = Cloud.newId();
+  const temas = [];
+  try {
+    for (let i = 0; i < items.length; i++) {
+      const { seg, blob } = items[i];
+      btn.textContent = `⏫ Subiendo tema ${i + 1} de ${items.length}… no cierres la app`;
+      const path = `${id}/${pad(seg.index)}-${Cloud.slug(seg.name)}.${extFor(seg.mime)}`;
+      const url = await Cloud.uploadFile(path, blob);
+      temas.push({ n: seg.index, nombre: seg.name, inicio: Math.round(seg.startSec), fin: Math.round(seg.endSec), url, tipo: blob.type });
+    }
+    btn.textContent = '💾 Guardando ensayo…';
+    await Cloud.insertEnsayo({
+      id, nombre: s.name.slice(0, 120), fecha: new Date(s.createdAt).toISOString(),
+      duracion: Math.round(s.durationSec || 0), temas
+    });
+    s.cloud = { id, link: Cloud.shareLink(id), at: Date.now() };
+    await DB.put('sessions', s);                // queda guardado en el teléfono: no hay que volver a subirlo
+    toast('✅ ¡Subido! Mandá el link a la banda', 3000);
+    navigator.vibrate && navigator.vibrate([40, 40, 40]);
+  } catch (err) {
+    console.error(err);
+    if (err instanceof TypeError || !navigator.onLine) toast(OFFLINE_MSG, 4000);
+    else toast('⚠️ Supabase respondió: ' + err.message + '. Revisá config.js y que hayas corrido el SQL.', 7000);
+  } finally {
+    uploading = false;
+    btn.classList.remove('busy');
+    renderCloud();
+  }
+}
+
+function waMessage() {
+  const s = Detail.session;
+  return `Acá están los temas del ensayo de hoy en i3dNut SALA:\n🎸 ${s.name}\n${s.cloud.link}`;
+}
+$('#btnUpload').addEventListener('click', uploadSession);
+$('#btnCopy').addEventListener('click', async () => {
+  const link = $('#cloudUrl').value;
+  try { await navigator.clipboard.writeText(link); }
+  catch (e) { const i = $('#cloudUrl'); i.focus(); i.select(); i.setSelectionRange(0, 9999); document.execCommand('copy'); }
+  toast('📋 Link copiado', 1500);
+});
+$('#btnWaLink').addEventListener('click', () => {
+  window.open('https://wa.me/?text=' + encodeURIComponent(waMessage()), '_blank');
+});
+$('#btnReupload').addEventListener('click', async () => {
+  if (!confirm('¿Subir de nuevo? Se crea un link nuevo con los nombres actuales (el link anterior sigue andando).')) return;
+  delete Detail.session.cloud;
+  await DB.put('sessions', Detail.session);
+  renderCloud();
+  uploadSession();
+});
+
+/* ---------------------- Vista de ensayo compartido (?ensayo=ID) ---------------------- */
+async function openShared(id) {
+  show('shared');
+  const box = $('#sharedList');
+  if (!navigator.onLine) {
+    $('#sharedName').textContent = 'Sin conexión';
+    box.innerHTML = `<div class="empty">Necesitás internet para escuchar este ensayo.<br>Probá de nuevo cuando tengas señal.</div>`;
+    return;
+  }
+  if (!Cloud.configured()) { $('#sharedName').textContent = 'Link no disponible'; return; }
+  try {
+    const e = await Cloud.getEnsayo(id);
+    if (!e) {
+      $('#sharedName').textContent = 'Ensayo no encontrado';
+      box.innerHTML = `<div class="empty">Este link no existe o fue borrado.</div>`;
+      return;
+    }
+    document.title = `${e.nombre} · i3dNut SALA`;
+    $('#sharedName').textContent = e.nombre;
+    const d = new Date(e.fecha);
+    const temas = (e.temas || []).slice().sort((a, b) => a.n - b.n);
+    $('#sharedMeta').textContent = `${DIAS[d.getDay()]} ${d.toLocaleDateString('es-AR')} · ${fmtShort(e.duracion)} · ${temas.length} archivo${temas.length === 1 ? '' : 's'}`;
+    box.innerHTML = temas.map(t => {
+      const file = encodeURIComponent(`${safeFile(t.nombre)}.${/mp4|m4a|aac/.test(t.tipo || t.url) ? 'm4a' : /wav/.test(t.tipo || '') ? 'wav' : 'webm'}`);
+      return `<div class="card seg">
+        <div class="seg-num">${t.n === 0 ? 'ANTES DEL PRIMER TEMA' : 'TEMA ' + t.n} · ${fmtShort((t.fin || 0) - (t.inicio || 0))}</div>
+        <div style="font-size:1.15rem;font-weight:800">${esc(t.nombre)}</div>
+        <audio controls preload="none" src="${esc(t.url)}"></audio>
+        <a class="dl-link" href="${esc(t.url)}?download=${file}">⬇ Descargar</a>
+      </div>`;
+    }).join('');
+    box.querySelectorAll('audio').forEach(fixInfiniteDuration);
+  } catch (err) {
+    console.error(err);
+    $('#sharedName').textContent = 'No se pudo cargar';
+    box.innerHTML = `<div class="empty">Revisá tu conexión y recargá la página.</div>`;
+  }
+}
+$('#sharedList').addEventListener('play', (e) => $('#sharedList').querySelectorAll('audio').forEach(a => a !== e.target && a.pause()), true);
+
 $('#btnDeleteSession').addEventListener('click', async () => {
   const s = Detail.session; if (!s) return;
   if (!confirm(`¿Borrar el ensayo "${s.name}" completo? No se puede deshacer.`)) return;
@@ -982,8 +1223,13 @@ $('#btnDeleteSession').addEventListener('click', async () => {
   }
   // Pide al navegador que NO borre los ensayos aunque falte espacio
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  if (!window.MediaRecorder) toast('⚠️ Este navegador no soporta grabación. Usá Chrome (Android) o Safari (iPhone) actualizados.', 7000);
-  show('ready');
+  const sharedId = new URLSearchParams(location.search).get('ensayo');
+  if (sharedId) {
+    openShared(sharedId);                    // alguien abrió un link de la banda
+  } else {
+    if (!window.MediaRecorder) toast('⚠️ Este navegador no soporta grabación. Usá Chrome (Android) o Safari (iPhone) actualizados.', 7000);
+    show('ready');
+  }
 
   // Service Worker: guarda la app en el teléfono para que abra sin internet
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
