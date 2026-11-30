@@ -7,7 +7,7 @@
 const MP_LINK = "https://mpago.la/2dNh5XG";
 
 // Precio que se muestra en la app (texto libre). Dejalo "" para no mostrar precio.
-const PRO_PRECIO = "16000";
+const PRO_PRECIO = "16000 por mes";
 
 // Tu WhatsApp para recibir comprobantes, con código de país y sin "+" ni espacios.
 // Ejemplo Argentina: "5491122334455". Dejalo "" para ocultar el botón.
