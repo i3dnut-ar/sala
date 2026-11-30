@@ -16,6 +16,8 @@
 
 <!-- ⚙️ Tus datos de Supabase van en config.js (es el único archivo a editar) -->
 <script src="config.js"></script>
+<!-- 💳 Tu link de Mercado Pago (MP_LINK) y tu WhatsApp de ventas van en ventas.js -->
+<script src="ventas.js"></script>
 
 <!-- Aplica el skin guardado ANTES de pintar, para evitar un "flash" de colores -->
 <script>
@@ -71,7 +73,7 @@ button:disabled { opacity: .35; pointer-events: none; }
 .brand img { height: 32px; width: auto; display: block; }
 .top-actions { display: flex; gap: 8px; }
 .icon-btn {
-  min-width: 48px; height: 48px; padding: 0 12px; border-radius: 14px; background: var(--card);
+  min-width: 48px; height: 48px; padding: 0 10px; border-radius: 14px; background: var(--card);
   font-size: 1rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;
 }
 
@@ -177,6 +179,75 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
 .danger { background: transparent; border: 2px solid var(--clip); color: var(--clip); height: 52px; border-radius: 16px; font-weight: 800; }
 .storage { font-size: .8rem; color: var(--muted); text-align: center; }
 
+/* ---------- Modo de corte (v5) ---------- */
+.mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+.mode-opt {
+  min-height: 64px; border-radius: 16px; padding: 8px; font-weight: 900; font-size: .95rem; line-height: 1.15;
+  background: color-mix(in srgb, var(--text) 7%, transparent); border: 2px solid transparent; color: var(--muted);
+}
+.mode-opt small { display: block; font-size: .72rem; font-weight: 700; margin-top: 4px; opacity: .8; }
+.mode-opt.on { border-color: var(--secondary); color: var(--text); background: color-mix(in srgb, var(--secondary) 16%, transparent); }
+.meter-thr { position: absolute; top: -3px; bottom: -3px; width: 4px; margin-left: -2px; background: #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.6); border-radius: 2px; }
+.sens { margin-top: 4px; }
+.sens-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+.sens-opts button { height: 46px; border-radius: 12px; font-weight: 800; font-size: .85rem; background: color-mix(in srgb, var(--text) 8%, transparent); border: 2px solid transparent; }
+.sens-opts button.on { border-color: var(--secondary); background: color-mix(in srgb, var(--secondary) 16%, transparent); }
+.auto-panel {
+  min-height: 30vh; border-radius: 28px; padding: 20px; display: flex; flex-direction: column; justify-content: center; gap: 12px;
+  background: var(--card); border: 3px dashed color-mix(in srgb, var(--secondary) 60%, transparent); text-align: center;
+}
+.auto-panel.rec { border-style: solid; border-color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, var(--card)); }
+.auto-state { font-size: clamp(1.5rem, 7.5vw, 2.1rem); font-weight: 900; }
+.auto-hint { color: var(--muted); font-weight: 700; }
+.auto-progress { height: 12px; border-radius: 8px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
+.auto-progress div { height: 100%; width: 0%; background: var(--secondary); transition: width .1s linear; }
+.auto-panel.rec .auto-progress div { background: var(--primary); }
+.auto-cut { height: 52px; border-radius: 14px; font-weight: 900; background: color-mix(in srgb, var(--text) 12%, transparent); }
+
+/* ---------- Banda PRO ---------- */
+.pro-btn { color: var(--secondary); border: 2px solid color-mix(in srgb, var(--secondary) 55%, transparent); font-size: .95rem; white-space: nowrap; }
+.pro-btn.on { background: var(--secondary); color: var(--on-secondary); border-color: var(--secondary); }
+.sheet { position: fixed; inset: 0; z-index: 45; background: rgba(0,0,0,.72); display: flex; align-items: flex-end; justify-content: center; }
+.sheet-card {
+  width: 100%; max-width: 560px; max-height: 92dvh; overflow-y: auto; background: var(--card);
+  border-radius: 26px 26px 0 0; padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 12px; -webkit-user-select: text; user-select: text;
+}
+.sheet-head { display: flex; justify-content: space-between; align-items: center; }
+.sheet-head h2 { margin: 0; font-size: 1.5rem; }
+.sheet-close { width: 44px; height: 44px; border-radius: 12px; background: color-mix(in srgb, var(--text) 10%, transparent); font-size: 1.1rem; }
+.pro-reason { background: color-mix(in srgb, var(--secondary) 18%, transparent); border-left: 4px solid var(--secondary); padding: 10px 12px; border-radius: 10px; font-weight: 700; }
+.pro-status { padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--ok) 18%, transparent); font-weight: 700; }
+.pro-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.pro-list li { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.pro-price { font-size: 1.3rem; font-weight: 900; color: var(--secondary); text-align: center; }
+.wide-btn { width: 100%; min-height: 58px; border-radius: 16px; font-weight: 900; font-size: 1.05rem; }
+.mp-btn { background: #009EE3; color: #fff; }
+.wa-btn { background: #25D366; color: #052e16; }
+.act-btn { background: var(--secondary); color: var(--on-secondary); }
+.code-input { text-transform: uppercase; letter-spacing: .08em; font-weight: 800; }
+.plan-note { font-size: .85rem; color: var(--muted); text-align: center; line-height: 1.35; }
+.plan-note b { color: var(--secondary); }
+
+/* ---------- Notas de tiempo ---------- */
+.notes { display: flex; flex-direction: column; gap: 8px; }
+.note-btn { height: 50px; border-radius: 14px; font-weight: 900; background: transparent; border: 2px solid var(--secondary); color: var(--secondary); }
+.note-form { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--secondary) 12%, transparent); }
+.note-row { display: flex; gap: 8px; align-items: center; }
+.note-time { font-weight: 900; color: var(--secondary); font-variant-numeric: tabular-nums; min-width: 56px; font-size: 1.1rem; }
+.note-form input { flex: 1; min-width: 0; height: 46px; padding: 0 12px; border-radius: 12px; border: 0; background: var(--bg); color: var(--text); font-size: 1rem; outline: none; }
+.note-actions { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+.note-actions button { height: 46px; border-radius: 12px; font-weight: 800; }
+.note-save { background: var(--secondary); color: var(--on-secondary); }
+.note-cancel { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.note-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.note-list li { display: flex; gap: 6px; }
+.note-jump { flex: 1; text-align: left; display: flex; gap: 10px; align-items: baseline; padding: 11px 12px; border-radius: 12px; background: color-mix(in srgb, var(--text) 7%, transparent); }
+.note-jump .t { font-weight: 900; color: var(--secondary); font-variant-numeric: tabular-nums; }
+.note-jump .a { color: var(--muted); font-size: .8rem; margin-left: auto; white-space: nowrap; }
+.note-del { width: 44px; border-radius: 12px; background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--muted); }
+.note-limit { font-size: .8rem; color: var(--muted); }
+
 /* ---------- Nube (Fase 2A) ---------- */
 .cloud { display: flex; flex-direction: column; gap: 12px; }
 .cloud-btn { width: 100%; min-height: 64px; padding: 10px 14px; border-radius: 18px; background: var(--secondary); color: var(--on-secondary); font-weight: 900; font-size: 1.1rem; line-height: 1.2; }
@@ -210,8 +281,9 @@ footer b { color: var(--primary); }
 <body>
 <!-- ===================== ENCABEZADO ===================== -->
 <header class="topbar">
-  <h1 class="brand"><img src="logo-sala.png" alt="i3dNut SALA" width="196" height="32"></h1>
+  <h1 class="brand"><img src="logo-sala.png" alt="i3dNut SALA" width="107" height="32"></h1>
   <div class="top-actions">
+    <button id="btnPro" class="icon-btn pro-btn" aria-label="Banda PRO">⭐ PRO</button>
     <button id="btnList" class="icon-btn" aria-label="Mis ensayos">📁</button>
     <button id="btnSkin" class="icon-btn" aria-label="Cambiar skin">🎨</button>
   </div>
@@ -237,6 +309,12 @@ footer b { color: var(--primary); }
     <div id="clock" class="clock">00:00:00</div>
     <div class="now-song">Ahora: <b id="currentSong">Previa</b> · <span id="markCount">0</span> temas marcados</div>
     <button id="btnMark" class="mark-btn">MARCAR<br>NUEVO TEMA<small>La grabación no se corta</small></button>
+    <div id="autoPanel" class="auto-panel hidden" aria-live="polite">
+      <div id="autoState" class="auto-state">🟡 EN ESPERA</div>
+      <div id="autoHint" class="auto-hint">Esperando que la banda arranque…</div>
+      <div class="auto-progress"><div id="autoBar"></div></div>
+      <button id="btnAutoCut" class="auto-cut hidden">■ Cerrar este tema ahora</button>
+    </div>
     <div class="row">
       <button id="btnPause" class="big-btn">⏸ PAUSA</button>
       <button id="btnStop" class="big-btn stop">■ FINALIZAR</button>
@@ -265,6 +343,7 @@ footer b { color: var(--primary); }
     <!-- ☁️ Subir y compartir (Fase 2A) -->
     <div id="cloudBox" class="card cloud">
       <button id="btnUpload" class="cloud-btn">☁️ Subir y Compartir Link</button>
+      <div id="cloudPlan" class="plan-note"></div>
       <div id="cloudLinkBox" class="cloud hidden">
         <div class="label">Link para la banda</div>
         <input id="cloudUrl" class="name-input cloud-url" type="text" readonly>
@@ -272,6 +351,7 @@ footer b { color: var(--primary); }
           <button id="btnCopy">📋 Copiar</button>
           <button id="btnWaLink" class="wa">🟢 Enviar por WhatsApp</button>
         </div>
+        <div id="cloudExpira" class="plan-note"></div>
         <button id="btnReupload" class="link-btn">Volver a subir (crea un link nuevo)</button>
       </div>
     </div>
@@ -285,6 +365,7 @@ footer b { color: var(--primary); }
       <h2 id="sharedName" style="margin:8px 0 6px;font-size:1.4rem">Cargando…</h2>
       <div id="sharedMeta" class="meta"></div>
     </div>
+    <div id="sharedExpira" class="plan-note hidden"></div>
     <div id="sharedList" class="view"></div>
     <a id="ctaApp" class="cta" href="./">¿Querés grabar los ensayos de tu banda sin internet?<b>Probá i3dNut SALA gratis</b></a>
   </section>
@@ -292,19 +373,57 @@ footer b { color: var(--primary); }
 
 <!-- Vúmetro + ganancia (se mueve entre el Estado 1 y el 2) -->
 <div id="meterCard" class="card">
+  <div class="mode-switch" role="radiogroup" aria-label="Modo de corte">
+    <button type="button" class="mode-opt" data-mode="manual" role="radio">✋ Corte Manual<small>Vos marcás cada tema</small></button>
+    <button type="button" class="mode-opt" data-mode="auto" role="radio">🤖 Corte Automático<small>Manos Libres</small></button>
+  </div>
   <div class="meter-head">
     <span class="label">Nivel de entrada</span>
     <span id="clipLamp" class="clip-lamp">CLIP</span>
   </div>
-  <div id="meter" class="meter"><div id="meterFill" class="meter-fill"></div><div id="meterPeak" class="meter-peak"></div></div>
+  <div id="meter" class="meter"><div id="meterFill" class="meter-fill"></div><div id="meterPeak" class="meter-peak"></div><div id="meterThr" class="meter-thr hidden"></div></div>
   <div class="meter-scale"><span>-60</span><span>-24</span><span>-12</span><span>-6</span><span>0 dB</span></div>
+  <div id="sensBox" class="sens hidden">
+    <div class="gain-row"><span>Sensibilidad de corte</span><b id="sensVal">Normal</b></div>
+    <div class="sens-opts">
+      <button type="button" data-sens="chica">Sala Chica</button>
+      <button type="button" data-sens="normal">Normal</button>
+      <button type="button" data-sens="fuerte">Banda Fuerte</button>
+    </div>
+    <div class="plan-note">La <b>línea blanca</b> marca dónde corta: con la banda tocando las barras tienen que pasarla; con la charla, quedar abajo.</div>
+  </div>
   <div id="micWarn" class="mic-warn hidden">⚠️ El micrófono del celu satura. Alejalo de la batería y los amplis.</div>
   <div class="gain-row"><span>Ganancia de entrada</span><b id="gainVal">0 dB</b></div>
   <input id="gain" type="range" min="-24" max="18" step="1" value="0" aria-label="Ganancia de entrada">
   <button id="btnMic" class="btn-outline">🎤 Activar micrófono y medir nivel</button>
 </div>
 
-<footer>Desarrollado por <b>i3dNut®</b> · <span style="opacity:.6">v3</span></footer>
+<!-- ⭐ Hoja Banda PRO -->
+<div id="proSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="proTitle">
+  <div class="sheet-card">
+    <div class="sheet-head"><h2 id="proTitle">⭐ Banda PRO</h2><button id="proClose" class="sheet-close" aria-label="Cerrar">✕</button></div>
+    <div id="proReason" class="pro-reason hidden"></div>
+    <div id="proStatus" class="pro-status hidden"></div>
+    <ul class="pro-list">
+      <li>🎨 Skins <b>Consola Vintage 70s</b> y <b>Pedalera Neón</b></li>
+      <li>♾️ Links de la nube <b>sin vencimiento</b> <span class="meta">(Gratis: 7 días)</span></li>
+      <li>📍 <b>Notas ilimitadas</b> por tema <span class="meta">(Gratis: 3)</span></li>
+    </ul>
+    <div class="plan-note">Gratis para siempre: grabación offline ilimitada, corte de temas y subida a la nube.</div>
+    <div id="proBuy" class="cloud">
+      <div id="proPrice" class="pro-price hidden"></div>
+      <button id="btnPagar" class="wide-btn mp-btn">💳 Pagar con Mercado Pago</button>
+      <button id="btnComprobante" class="wide-btn wa-btn hidden">🟢 Mandar comprobante por WhatsApp</button>
+      <div class="plan-note">Después de pagar, te mandamos tu <b>Código PRO</b> por WhatsApp.</div>
+    </div>
+    <div class="label">Código PRO</div>
+    <input id="proCode" class="name-input code-input" type="text" placeholder="PRO-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40">
+    <button id="btnActivar" class="wide-btn act-btn">Activar código</button>
+    <button id="btnQuitarPro" class="link-btn hidden">Quitar el código de este teléfono</button>
+  </div>
+</div>
+
+<footer>Desarrollado por <b>i3dNut®</b> · <span style="opacity:.6">v5</span></footer>
 <div id="toast" class="toast"></div>
 <div id="overlay" class="overlay hidden"><span id="overlayText">Guardando…</span></div>
 
@@ -368,16 +487,23 @@ const DB = {
   db: null,
   open() {
     return new Promise((resolve, reject) => {
-      const req = indexedDB.open('i3dnut-sala', 1);
-      req.onupgradeneeded = () => {
+      const req = indexedDB.open('i3dnut-sala', 2);
+      req.onupgradeneeded = (ev) => {
         const db = req.result;
-        db.createObjectStore('sessions', { keyPath: 'id' });
-        const seg = db.createObjectStore('segments', { keyPath: 'id' });
-        seg.createIndex('bySession', 'sessionId');
-        seg.createIndex('byStatus', 'status');
-        const ch = db.createObjectStore('chunks', { autoIncrement: true });
-        ch.createIndex('bySeg', 'segId');
-        db.createObjectStore('settings');
+        if (ev.oldVersion < 1) {                       // estructura original (v1–v3)
+          db.createObjectStore('sessions', { keyPath: 'id' });
+          const seg = db.createObjectStore('segments', { keyPath: 'id' });
+          seg.createIndex('bySession', 'sessionId');
+          seg.createIndex('byStatus', 'status');
+          const ch = db.createObjectStore('chunks', { autoIncrement: true });
+          ch.createIndex('bySeg', 'segId');
+          db.createObjectStore('settings');
+        }
+        if (ev.oldVersion < 2) {                       // v4: notas de tiempo (no toca los audios)
+          const n = db.createObjectStore('notas', { keyPath: 'id', autoIncrement: true });
+          n.createIndex('bySeg', 'segId');
+          n.createIndex('bySession', 'sessionId');
+        }
       };
       req.onsuccess = () => { this.db = req.result; resolve(); };
       req.onerror = () => reject(req.error);
@@ -429,6 +555,7 @@ function applySkin(id, save = true) {
   return skin;
 }
 $('#btnSkin').addEventListener('click', () => {
+  if (!Plan.isPro()) { openPro('🎨 Los skins Consola Vintage 70s y Pedalera Neón son de Banda PRO.'); return; }
   const cur = document.documentElement.dataset.skin;
   const next = SKINS[(SKINS.findIndex(s => s.id === cur) + 1) % SKINS.length];
   applySkin(next.id);
@@ -485,6 +612,10 @@ const AudioEngine = {
 
     this.dest = ctx.createMediaStreamDestination();
 
+    // Demora SOLO para lo que se graba (modo Automático: pre-buffer). En Manual vale 0.
+    this.delay = ctx.createDelay(10);
+    this.delay.delayTime.value = 0;
+
     // Salida muda: mantiene vivo el grafo en todos los navegadores sin sonar por el parlante
     const mute = ctx.createGain(); mute.gain.value = 0;
 
@@ -492,7 +623,8 @@ const AudioEngine = {
     source.connect(this.gainNode);
     this.gainNode.connect(this.analyser);
     this.gainNode.connect(this.limiter);
-    this.limiter.connect(this.dest);
+    this.limiter.connect(this.delay);
+    this.delay.connect(this.dest);
     this.analyser.connect(mute); this.rawAnalyser.connect(mute); mute.connect(ctx.destination);
 
     this.ready = true;
@@ -505,9 +637,13 @@ const AudioEngine = {
     if (!this.ready && !this.stream) return;
     try { this.stream && this.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
     try { this.ctx && this.ctx.close(); } catch (e) {}
-    this.stream = this.ctx = this.gainNode = this.limiter = this.analyser = this.rawAnalyser = this.dest = null;
+    this.stream = this.ctx = this.gainNode = this.limiter = this.analyser = this.rawAnalyser = this.dest = this.delay = null;
     this.ready = false;
     $('#btnMic').classList.remove('hidden');
+  },
+
+  setDelay(sec) {
+    if (this.delay) this.delay.delayTime.setValueAtTime(sec, this.ctx.currentTime);
   },
 
   setGainDb(db) {
@@ -585,12 +721,46 @@ function pickMime() {
 const baseType = (mime) => (mime || 'audio/webm').split(';')[0];
 const extFor = (mime) => /mp4|aac|m4a/.test(mime) ? 'm4a' : /ogg/.test(mime) ? 'ogg' : 'webm';
 
+/* ---------------------- Modo de corte (✋ Manual / 🤖 Automático) ----------------------
+   Modo Automático (Manos Libres):
+   - El audio que se GRABA pasa por una demora de 6 s (DelayNode); el vúmetro y la
+     detección escuchan en VIVO. Así, cuando confirmamos que arrancó un tema (4 s de
+     volumen), el grabador todavía "está" 6 s atrás: el tema se guarda con ~2 s de
+     pre-buffer y no se pierde el primer golpe.
+   - 15 s seguidos por debajo del umbral = fin del tema (charla entre canciones).
+   - Fragmentos con menos de 30 s de música se descartan solos (afinaciones, charlas). */
+const AUTO = { DELAY: 6, START: 4, END: 15, MIN: 30 };
+const SENS = {
+  chica:  { label: 'Sala Chica',   thr: -36 },   // banda tranquila / acústico: corta más abajo
+  normal: { label: 'Normal',       thr: -26 },
+  fuerte: { label: 'Banda Fuerte', thr: -16 }    // sala muy fuerte: hace falta más volumen
+};
+const Prefs = {
+  get mode() { try { return localStorage.getItem('i3dnut-modo') === 'auto' ? 'auto' : 'manual'; } catch (e) { return 'manual'; } },
+  set mode(v) { try { localStorage.setItem('i3dnut-modo', v); } catch (e) {} },
+  get sens() { try { const s = localStorage.getItem('i3dnut-sens'); return SENS[s] ? s : 'normal'; } catch (e) { return 'normal'; } },
+  set sens(v) { try { localStorage.setItem('i3dnut-sens', v); } catch (e) {} },
+  thr() { return SENS[this.sens].thr; }
+};
+
+/** Nivel de entrada en dB (pico de la ventana actual, después de la ganancia) */
+const lvlBuf = new Float32Array(2048);
+function measureDb() {
+  const a = AudioEngine.analyser; if (!a) return -100;
+  a.getFloatTimeDomainData(lvlBuf);
+  let p = 0; for (let i = 0; i < lvlBuf.length; i++) { const v = Math.abs(lvlBuf[i]); if (v > p) p = v; }
+  return p > 0 ? 20 * Math.log10(p) : -100;
+}
+
 const Rec = {
   state: 'idle',        // idle | recording | paused | stopping
+  mode: 'manual',       // manual | auto
   session: null,        // ensayo actual
-  cur: null,            // grabador del tema actual
+  cur: null,            // grabador del tema actual (en Automático: null = EN ESPERA)
   closing: [],          // grabadores de temas que se están cerrando (solape)
-  accMs: 0, startedAt: 0, tick: null, wakeLock: null, mime: '',
+  nextIndex: 0,         // número del próximo tema
+  accMs: 0, startedAt: 0, tick: null, autoTimer: null, wakeLock: null, mime: '',
+  hist: [], raw: [], loudSince: null, quietSince: null, kept: 0,
 
   /** Segundos efectivamente grabados (sin contar pausas) */
   elapsed() { return (this.accMs + (this.state === 'recording' ? performance.now() - this.startedAt : 0)) / 1000; },
@@ -600,17 +770,27 @@ const Rec = {
     if (!window.MediaRecorder) { toast('⚠️ Este navegador no puede grabar audio. Actualizalo.', 5000); return; }
     try { await AudioEngine.init(); } catch (err) { micError(err); return; }
 
+    this.mode = Prefs.mode;
     this.mime = pickMime();
     this.session = {
       id: uid(),
       name: $('#sessionName').value.trim() || defaultName(),
-      createdAt: Date.now(), durationSec: 0, marks: [], status: 'recording', mime: this.mime
+      createdAt: Date.now(), durationSec: 0, marks: [], status: 'recording', mime: this.mime, mode: this.mode
     };
     await DB.put('sessions', this.session);
 
     this.accMs = 0; this.startedAt = performance.now(); this.state = 'recording';
-    this.cur = this.startSegment(0, 'Previa', 0);
-    this.closing = [];
+    this.closing = []; this.kept = 0; this.resetAuto();
+    if (this.mode === 'manual') {
+      AudioEngine.setDelay(0);
+      this.nextIndex = 1;
+      this.cur = this.startSegment(0, 'Previa', 0);
+    } else {
+      AudioEngine.setDelay(AUTO.DELAY);
+      this.nextIndex = 1;
+      this.cur = null;                                  // 🟡 EN ESPERA
+    }
+    this.autoTimer = setInterval(() => this.autoStep(), 100);
 
     keepAwake(true);
     this.tick = setInterval(() => this.onTick(), 250);
@@ -618,6 +798,17 @@ const Rec = {
     updateRecUI();
     show('recording');
     navigator.vibrate && navigator.vibrate(80);
+  },
+
+  resetAuto() { this.hist = []; this.raw = []; this.loudSince = null; this.quietSince = null; },
+
+  /** Momento EXACTO en que cambió el nivel (busca hacia atrás en las lecturas sin suavizar),
+      así el promedio de 1 s no atrasa el inicio del tema ni achica el pre-buffer. */
+  edgeTime(up) {
+    const thr = Prefs.thr(), r = this.raw;
+    let i = r.length - 1;
+    while (i > 0 && (up ? r[i - 1].db > thr : r[i - 1].db <= thr)) i--;
+    return r[i] ? r[i].t : this.elapsed();
   },
 
   /** Arranca un grabador nuevo para un tema. Guarda cada segundo en IndexedDB. */
@@ -629,7 +820,7 @@ const Rec = {
       id: uid(), sessionId: this.session.id, index, name, startSec, endSec: null,
       status: 'recording', mime: rec.mimeType || this.mime || 'audio/webm', size: 0
     };
-    const h = { seg, rec, seq: 0, chain: Promise.resolve() };
+    const h = { seg, rec, seq: 0, chain: Promise.resolve(), discard: false };
 
     rec.ondataavailable = (e) => {
       if (!e.data || !e.data.size) return;
@@ -640,7 +831,9 @@ const Rec = {
         .catch(err => console.error('Error guardando audio', err));
     };
     h.done = new Promise((resolve) => {
-      rec.onstop = () => { h.chain.then(() => finalizeSegment(seg.id, seg.endSec)).then(resolve, resolve); };
+      rec.onstop = () => {
+        h.chain.then(() => h.discard ? discardSegment(seg.id) : finalizeSegment(seg.id, seg.endSec)).then(resolve, resolve);
+      };
     });
 
     rec.start(1000);                       // entrega un pedazo de audio por segundo
@@ -648,29 +841,122 @@ const Rec = {
     return h;
   },
 
-  /** MARCAR NUEVO TEMA: guarda el segundo exacto y abre un tema nuevo sin cortar la grabación */
-  mark() {
-    if (this.state !== 'recording') return;
-    const t = this.elapsed();
-    const n = this.session.marks.length + 1;
-    this.session.marks.push(Math.round(t * 100) / 100);
-
-    const old = this.cur;
-    this.cur = this.startSegment(old.seg.index + 1, `Tema ${n}`, t);  // 1) arranca el nuevo
-    old.seg.endSec = t;
-    this.closing.push(old);
-    setTimeout(() => {                                                // 2) cierra el anterior 0,4 s después
-      try { if (old.rec.state !== 'inactive') old.rec.stop(); } catch (e) {}
-      this.closing = this.closing.filter(h => h !== old);
-    }, 400);
-
-    DB.put('sessions', this.session).catch(console.error);
+  addMarkRow(n, t) {
     const li = document.createElement('li');
     li.innerHTML = `<span>Tema ${n}</span><span>${fmtClock(t)}</span>`;
     $('#markList').prepend(li);
+  },
+
+  /** ✋ MARCAR NUEVO TEMA: guarda el segundo exacto y abre un tema nuevo sin cortar la grabación */
+  mark() {
+    if (this.state !== 'recording' || this.mode !== 'manual') return;
+    const t = this.elapsed();
+    const n = this.nextIndex++;
+    this.session.marks.push(Math.round(t * 100) / 100);
+
+    const old = this.cur;
+    this.cur = this.startSegment(n, `Tema ${n}`, t);                  // 1) arranca el nuevo
+    if (old) {
+      old.seg.endSec = t;
+      this.closing.push(old);
+      setTimeout(() => {                                              // 2) cierra el anterior 0,4 s después
+        try { if (old.rec.state !== 'inactive') old.rec.stop(); } catch (e) {}
+        this.closing = this.closing.filter(h => h !== old);
+      }, 400);
+    }
+    DB.put('sessions', this.session).catch(console.error);
+    this.addMarkRow(n, t);
     const b = $('#btnMark'); b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 150);
     navigator.vibrate && navigator.vibrate(60);
     updateRecUI();
+  },
+
+  /* ---------- 🤖 Detección automática (cada 100 ms) ---------- */
+  autoStep() {
+    if (this.state !== 'recording') return;
+    // Nivel suavizado: promedio del último segundo (tolera los huecos entre golpes)
+    const db = measureDb(), now = this.elapsed();
+    this.hist.push(db); if (this.hist.length > 10) this.hist.shift();
+    this.raw.push({ t: now, db }); if (this.raw.length > 25) this.raw.shift();
+    const lvl = this.hist.reduce((a, b) => a + b, 0) / this.hist.length;
+    this.level = lvl;
+    if (this.mode !== 'auto') return;
+    const loud = lvl > Prefs.thr();
+
+    if (!this.cur) {                                       // 🟡 EN ESPERA
+      if (loud) {
+        if (this.loudSince === null) this.loudSince = this.edgeTime(true);
+        if (now - this.loudSince >= AUTO.START) this.autoStart();
+      } else this.loudSince = null;
+    } else {                                               // 🔴 GRABANDO TEMA
+      if (!loud) {
+        if (this.quietSince === null) this.quietSince = this.edgeTime(false);
+        if (now - this.quietSince >= AUTO.END) this.autoEnd(this.quietSince);
+      } else this.quietSince = null;
+    }
+    updateAutoUI();
+  },
+
+  autoStart() {
+    const n = this.nextIndex++;
+    const start = Math.max(0, this.elapsed() - AUTO.DELAY);   // = 2 s antes de que subiera el volumen
+    this.cur = this.startSegment(n, `Tema ${n}`, start);
+    this.cur.musicStart = this.loudSince;
+    this.quietSince = null;
+    navigator.vibrate && navigator.vibrate(60);
+    toast(`🔴 Grabando Tema ${n}`, 1500);
+    updateRecUI();
+  },
+
+  /** Cierra el tema automático. force = lo cierra el usuario (se guarda igual si es corto) */
+  autoEnd(musicEnd, force = false) {
+    const h = this.cur; if (!h) return;
+    this.cur = null;
+    const music = musicEnd - h.musicStart;
+    h.seg.endSec = Math.max(h.seg.startSec + 1, this.elapsed() - AUTO.DELAY);
+    h.discard = !force && music < AUTO.MIN;
+    try { if (h.rec.state !== 'inactive') h.rec.stop(); } catch (e) {}
+    this.closing.push(h);
+    h.done.then(() => { this.closing = this.closing.filter(x => x !== h); });
+    if (h.discard) {
+      this.nextIndex--;                                    // el número se reutiliza
+      toast(`🗑 Descartado: ${Math.round(music)} s (charla o afinación)`, 2500);
+    } else {
+      this.kept++;
+      this.session.marks.push(Math.round(h.seg.startSec * 100) / 100);
+      DB.put('sessions', this.session).catch(console.error);
+      this.addMarkRow(h.seg.index, h.seg.startSec);
+      toast(`✅ Tema ${h.seg.index} guardado (${fmtShort(music)})`, 2500);
+      navigator.vibrate && navigator.vibrate([40, 40, 40]);
+    }
+    this.resetAuto();
+    updateRecUI();
+  },
+
+  /** Cambiar de modo antes o durante la grabación */
+  setMode(m) {
+    if (m === this.mode && this.state !== 'idle') return;
+    Prefs.mode = m;
+    if (this.state === 'idle') { renderModeUI(); return; }
+    if (this.state !== 'recording') { toast('Primero sacá la pausa para cambiar de modo'); renderModeUI(); return; }
+    const t = this.elapsed();
+    if (m === 'auto') {                                     // ✋ → 🤖: cierra el tema manual y queda EN ESPERA
+      const old = this.cur;
+      if (old) { old.seg.endSec = t; try { old.rec.stop(); } catch (e) {} this.closing.push(old); old.done.then(() => { this.closing = this.closing.filter(x => x !== old); }); }
+      this.cur = null;
+      AudioEngine.setDelay(AUTO.DELAY);
+    } else {                                                // 🤖 → ✋: cierra el tema automático y abre uno manual
+      if (this.cur) this.autoEnd(this.quietSince ?? t);
+      AudioEngine.setDelay(0);
+      const n = this.nextIndex++;
+      this.cur = this.startSegment(n, `Tema ${n}`, t);
+      this.session.marks.push(Math.round(t * 100) / 100);
+      this.addMarkRow(n, t);
+    }
+    this.mode = m; this.session.mode = m; this.resetAuto();
+    DB.put('sessions', this.session).catch(console.error);
+    renderModeUI(); updateRecUI();
+    toast(m === 'auto' ? '🤖 Corte Automático: esperando que arranque un tema' : '✋ Corte Manual', 2200);
   },
 
   togglePause() {
@@ -678,40 +964,61 @@ const Rec = {
       this.accMs += performance.now() - this.startedAt;
       this.state = 'paused';
       this.closing.forEach(h => { try { if (h.rec.state !== 'inactive') h.rec.stop(); } catch (e) {} });
-      try { this.cur.rec.pause(); } catch (e) {}
+      try { this.cur && this.cur.rec.pause(); } catch (e) {}
     } else if (this.state === 'paused') {
       this.startedAt = performance.now();
       this.state = 'recording';
-      try { this.cur.rec.resume(); } catch (e) {}
+      this.resetAuto();
+      try { this.cur && this.cur.rec.resume(); } catch (e) {}
     }
     updateRecUI();
   },
 
   async finish() {
     if (this.state !== 'recording' && this.state !== 'paused') return;
+    const wasRecording = this.state === 'recording';
     const t = this.elapsed();
+    clearInterval(this.autoTimer);
+
+    // 🤖 Si hay un tema sonando: esperamos los 6 s de demora para no perder el final
+    let autoTail = null;
+    if (this.mode === 'auto' && this.cur) {
+      autoTail = this.cur; this.cur = null;
+      const music = (this.quietSince ?? t) - autoTail.musicStart;
+      autoTail.seg.endSec = Math.max(autoTail.seg.startSec + 1, t);
+      autoTail.discard = music < AUTO.MIN;
+      if (wasRecording && !autoTail.discard) {
+        overlay('Guardando los últimos segundos…');
+        await new Promise(r => setTimeout(r, AUTO.DELAY * 1000));
+      }
+      if (!autoTail.discard) { this.kept++; this.session.marks.push(Math.round(autoTail.seg.startSec * 100) / 100); }
+    }
+
     if (this.state === 'recording') this.accMs += performance.now() - this.startedAt;
     this.state = 'stopping';
     clearInterval(this.tick);
     overlay('Guardando ensayo…');
 
-    const all = [...this.closing, this.cur];
-    this.cur.seg.endSec = t;
+    const all = [...this.closing, ...(autoTail ? [autoTail] : []), ...(this.cur ? [this.cur] : [])];
+    if (this.cur) this.cur.seg.endSec = t;
     all.forEach(h => { try { if (h.rec.state !== 'inactive') h.rec.stop(); } catch (e) {} });
     await Promise.all(all.map(h => h.done));
 
-    this.session.durationSec = t;
-    this.session.status = 'done';
-    await DB.put('sessions', this.session);
+    const id = this.session.id;
+    const segs = await DB.byIndex('segments', 'bySession', id);
     keepAwake(false);
     AudioEngine.release();                    // 🎤 apagado apenas termina el ensayo
+    this.session.durationSec = t;
+    this.session.status = 'done';
+    if (!segs.length) await DB.del('sessions', id);         // 🤖 no se detectó ningún tema
+    else await DB.put('sessions', this.session);
 
-    const id = this.session.id;
     this.session = null; this.cur = null; this.closing = []; this.state = 'idle';
     $('#sessionName').value = ''; $('#sessionName').placeholder = defaultName();
     overlay(null);
     navigator.vibrate && navigator.vibrate([60, 60, 60]);
-    openDetail(id);
+    if (!segs.length) { toast(`🤖 No se detectó ningún tema de más de ${AUTO.MIN} s. Probá bajar la sensibilidad.`, 6000); show('ready'); }
+    else openDetail(id);
   },
 
   onTick() {
@@ -725,6 +1032,12 @@ const Rec = {
     }
   }
 };
+
+/** Borra un fragmento automático descartado (y sus pedazos) */
+async function discardSegment(segId) {
+  await DB.del('segments', segId);
+  await DB.delByIndex('chunks', 'bySeg', segId);
+}
 
 /** Une los pedazos guardados de un tema en un solo archivo de audio */
 async function finalizeSegment(segId, endSec) {
@@ -786,8 +1099,67 @@ function updateRecUI() {
   $('#btnMark').disabled = paused;
   const n = Rec.session ? Rec.session.marks.length : 0;
   $('#markCount').textContent = n;
-  $('#currentSong').textContent = n ? `Tema ${n}` : 'Previa';
+  const auto = Rec.mode === 'auto';
+  $('#btnMark').classList.toggle('hidden', auto);
+  $('#autoPanel').classList.toggle('hidden', !auto);
+  if (auto) $('#currentSong').textContent = Rec.cur ? `Tema ${Rec.cur.seg.index} (grabando)` : 'En espera…';
+  else $('#currentSong').textContent = Rec.cur ? Rec.cur.seg.name : '—';
+  renderModeUI();
+  updateAutoUI();
 }
+
+/** Pinta el selector de modo, la sensibilidad y la línea de corte del vúmetro */
+function renderModeUI() {
+  const mode = Rec.state === 'idle' ? Prefs.mode : Rec.mode;
+  document.querySelectorAll('.mode-opt').forEach(b => {
+    const on = b.dataset.mode === mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on);
+  });
+  const auto = mode === 'auto';
+  $('#sensBox').classList.toggle('hidden', !auto);
+  $('#meterThr').classList.toggle('hidden', !auto);
+  document.querySelectorAll('.sens-opts button').forEach(b => b.classList.toggle('on', b.dataset.sens === Prefs.sens));
+  $('#sensVal').textContent = SENS[Prefs.sens].label;
+  $('#meterThr').style.left = Math.min(100, Math.max(0, (Prefs.thr() + 60) / 60 * 100)) + '%';
+}
+
+/** Estado del corte automático en la pantalla de grabación */
+function updateAutoUI() {
+  if (Rec.mode !== 'auto' || Rec.state === 'idle') return;
+  const panel = $('#autoPanel'), st = $('#autoState'), hint = $('#autoHint'), bar = $('#autoBar');
+  const now = Rec.elapsed();
+  const recOn = !!Rec.cur;
+  panel.classList.toggle('rec', recOn);
+  $('#btnAutoCut').classList.toggle('hidden', !recOn || Rec.state !== 'recording');
+  if (Rec.state === 'paused') { st.textContent = '⏸ EN PAUSA'; hint.textContent = 'La detección está frenada'; bar.style.width = '0%'; return; }
+  if (!recOn) {
+    if (Rec.loudSince !== null) {
+      const p = Math.min(1, (now - Rec.loudSince) / AUTO.START);
+      st.textContent = '🎸 DETECTANDO TEMA…'; hint.textContent = `Arranca en ${Math.max(0, Math.ceil(AUTO.START - (now - Rec.loudSince)))} s`;
+      bar.style.width = (p * 100) + '%';
+    } else {
+      st.textContent = '🟡 EN ESPERA'; hint.textContent = 'Esperando que la banda arranque…'; bar.style.width = '0%';
+    }
+  } else {
+    const n = Rec.cur.seg.index, dur = Math.max(0, now - Rec.cur.musicStart);
+    if (Rec.quietSince !== null) {
+      const left = Math.max(0, Math.ceil(AUTO.END - (now - Rec.quietSince)));
+      st.textContent = `🤫 SILENCIO · TEMA ${n}`; hint.textContent = `Se corta en ${left} s si nadie toca`;
+      bar.style.width = ((now - Rec.quietSince) / AUTO.END * 100) + '%';
+    } else {
+      st.textContent = `🔴 GRABANDO TEMA ${n}`;
+      hint.textContent = dur < AUTO.MIN ? `${fmtShort(dur)} · se guarda si dura más de ${AUTO.MIN} s` : fmtShort(dur);
+      bar.style.width = Math.min(100, dur / AUTO.MIN * 100) + '%';
+    }
+  }
+}
+
+document.querySelectorAll('.mode-opt').forEach(b => b.addEventListener('click', () => Rec.setMode(b.dataset.mode)));
+document.querySelectorAll('.sens-opts button').forEach(b => b.addEventListener('click', () => {
+  Prefs.sens = b.dataset.sens; renderModeUI(); toast(`Sensibilidad: ${SENS[Prefs.sens].label}`, 1200);
+}));
+$('#btnAutoCut').addEventListener('click', () => {
+  if (Rec.state === 'recording' && Rec.mode === 'auto' && Rec.cur) Rec.autoEnd(Rec.elapsed(), true);
+});
 
 $('#btnRec').addEventListener('click', () => Rec.start());
 $('#btnMark').addEventListener('click', () => Rec.mark());
@@ -799,12 +1171,12 @@ const VIEWS = { ready: '#viewReady', recording: '#viewRecording', list: '#viewLi
 function show(name) {
   Object.entries(VIEWS).forEach(([k, sel]) => $(sel).classList.toggle('hidden', k !== name));
   // El vúmetro acompaña a la pantalla de grabar y a la de grabando
-  if (name === 'ready') $('#slotReady').appendChild($('#meterCard'));
+  if (name === 'ready') { $('#slotReady').appendChild($('#meterCard')); renderModeUI(); }
   if (name === 'recording') $('#slotRecording').appendChild($('#meterCard'));
   $('#meterCard').classList.toggle('hidden', !(name === 'ready' || name === 'recording'));
   const busy = Rec.state !== 'idle';
   $('#btnList').disabled = busy;
-  $('#btnList').classList.toggle('hidden', name === 'shared');   // la vista compartida es limpia
+  document.querySelector('.top-actions').classList.toggle('hidden', name === 'shared');   // la vista compartida es limpia
   $('#btnList').textContent = name === 'list' || name === 'detail' ? '🎙' : '📁';
   $('#btnList').setAttribute('aria-label', name === 'list' || name === 'detail' ? 'Grabar' : 'Mis ensayos');
   if (name !== 'detail') releaseDetail();
@@ -855,6 +1227,7 @@ async function openDetail(id) {
   if (!session) return openList();
   Detail.session = session;
   const segs = (await DB.byIndex('segments', 'bySession', id)).filter(s => s.data).sort((a, b) => a.index - b.index);
+  const notasLocales = await DB.byIndex('notas', 'bySession', id);
 
   $('#detailName').value = session.name;
   const d = new Date(session.createdAt);
@@ -883,12 +1256,42 @@ async function openDetail(id) {
       </div>`;
     const audio = card.querySelector('audio');
     fixInfiniteDuration(audio);
+    // 📍 Notas de tiempo guardadas en el teléfono (y las que deje la banda en el link)
+    const item = Detail.items.get(seg.id);
+    item.notes = NotesUI(audio, {
+      notes: notasLocales.filter(n => n.segId === seg.id).map(n => ({ ...n, local: true })),
+      canDelete: (n) => n.local,
+      limitMsg: (notes) => (!Plan.isPro() && notes.filter(n => n.local).length >= FREE_NOTAS)
+        ? `Plan Gratis: hasta ${FREE_NOTAS} notas por tema.` : null,
+      onLimit: (msg) => openPro('📍 ' + msg + ' Con Banda PRO son ilimitadas.'),
+      onAdd: async (s, texto) => {
+        const n = { segId: seg.id, sessionId: id, s, texto, creado: Date.now() };
+        n.id = await DB.put('notas', n);
+        return { ...n, local: true };
+      },
+      onDelete: (n) => DB.del('notas', n.id)
+    });
     card.querySelector('.seg-name').addEventListener('change', (e) => renameSegment(seg.id, e.target.value));
     card.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => segAction(b.dataset.act, seg.id, b, card)));
     box.appendChild(card);
   }
   renderCloud();
   show('detail');
+  loadRemoteNotes(session);          // notas que la banda dejó en el link (si hay internet)
+}
+
+/** Trae las notas que agregó la banda desde el link compartido y las muestra en cada tema */
+async function loadRemoteNotes(session) {
+  if (!session.cloud || !navigator.onLine || !Cloud.configured()) return;
+  try {
+    const e = await Cloud.rpc('get_ensayo', { p_id: session.cloud.id });
+    if (!e || Detail.session !== session) return;
+    if (e.expirado) { session.cloud.vencido = true; renderCloud(); return; }
+    for (const it of Detail.items.values()) {
+      if (!it.notes) continue;
+      it.notes.setRemote((e.notas || []).filter(n => n.tema === it.seg.index).map(n => ({ ...n, remote: true })));
+    }
+  } catch (err) { console.warn('No se pudieron traer las notas de la banda', err); }
 }
 
 // Un solo tema sonando a la vez
@@ -899,7 +1302,11 @@ function fixInfiniteDuration(a) {
   a.addEventListener('loadedmetadata', () => {
     if (a.duration === Infinity || isNaN(a.duration)) {
       a.currentTime = 1e101;
-      a.addEventListener('timeupdate', function f() { a.removeEventListener('timeupdate', f); a.currentTime = 0; });
+      a.addEventListener('timeupdate', function f() {
+        a.removeEventListener('timeupdate', f);
+        a.currentTime = a._pendingSeek || 0;          // si tocaste una nota, salta ahí
+        a._pendingSeek = null;
+      });
     }
   });
 }
@@ -933,7 +1340,8 @@ async function segAction(act, id, btn, card) {
     await shareSegment(item);
   } else if (act === 'del') {
     if (!confirm(`¿Borrar "${item.seg.name}"? No se puede deshacer.`)) return;
-    await DB.del('segments', id); Detail.items.delete(id); card.remove(); toast('Tema borrado', 1200);
+    await DB.del('segments', id); await DB.delByIndex('notas', 'bySeg', id);
+    Detail.items.delete(id); card.remove(); toast('Tema borrado', 1200);
   }
 }
 
@@ -1052,8 +1460,20 @@ const Cloud = {
     return this.publicUrl(path);
   },
 
-  async insertEnsayo(row) {
-    const res = await fetch(`${this.url}/rest/v1/ensayos`, {
+  insertEnsayo(row) { return this.insert('ensayos', row); },
+
+  async rpc(fn, args) {
+    const res = await fetch(`${this.url}/rest/v1/rpc/${fn}`, {
+      method: 'POST',
+      headers: this.headers({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(args)
+    });
+    await this.check(res);
+    return res.json();
+  },
+
+  async insert(table, row) {
+    const res = await fetch(`${this.url}/rest/v1/${table}`, {
       method: 'POST',
       headers: this.headers({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
       body: JSON.stringify(row)
@@ -1061,15 +1481,7 @@ const Cloud = {
     await this.check(res);
   },
 
-  async getEnsayo(id) {
-    const res = await fetch(`${this.url}/rest/v1/rpc/get_ensayo`, {
-      method: 'POST',
-      headers: this.headers({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ p_id: id })
-    });
-    await this.check(res);
-    return res.json();
-  },
+  getEnsayo(id) { return this.rpc('get_ensayo', { p_id: id }); },
 
   shareLink(id) { return `${location.origin}${location.pathname}?ensayo=${encodeURIComponent(id)}`; }
 };
@@ -1084,7 +1496,18 @@ function renderCloud() {
   const linked = !!(s.cloud && s.cloud.link);
   $('#cloudLinkBox').classList.toggle('hidden', !linked);
   btn.classList.toggle('hidden', linked);
-  if (linked) { $('#cloudUrl').value = s.cloud.link; return; }
+  if (linked) {
+    $('#cloudUrl').value = s.cloud.link;
+    const exp = cloudExpira(s.cloud);
+    $('#cloudExpira').innerHTML = s.cloud.vencido || (exp && exp < Date.now())
+      ? '⌛ Este link <b>ya venció</b>. Volvé a subirlo para generar uno nuevo.'
+      : exp ? `Plan Gratis: este link vence el <b>${fmtFecha(exp)}</b>. <b>⭐ Banda PRO</b> = sin vencimiento.`
+            : '⭐ Banda PRO: este link <b>no vence</b>.';
+    return;
+  }
+  $('#cloudPlan').innerHTML = Plan.isPro()
+    ? '⭐ Banda PRO: el link <b>no vence</b>.'
+    : 'Plan Gratis: el link dura <b>7 días</b>. <b>⭐ Banda PRO</b> = sin vencimiento.';
   if (uploading) return;
   const offline = !navigator.onLine;
   btn.classList.toggle('offline', offline);
@@ -1114,14 +1537,18 @@ async function uploadSession() {
       btn.textContent = `⏫ Subiendo tema ${i + 1} de ${items.length}… no cierres la app`;
       const path = `${id}/${pad(seg.index)}-${Cloud.slug(seg.name)}.${extFor(seg.mime)}`;
       const url = await Cloud.uploadFile(path, blob);
-      temas.push({ n: seg.index, nombre: seg.name, inicio: Math.round(seg.startSec), fin: Math.round(seg.endSec), url, tipo: blob.type });
+      const notas = (items[i].notes ? items[i].notes.list().filter(n => n.local) : [])
+        .map(n => ({ s: Math.round(n.s * 10) / 10, texto: n.texto }));
+      temas.push({ n: seg.index, nombre: seg.name, inicio: Math.round(seg.startSec), fin: Math.round(seg.endSec), url, tipo: blob.type, notas });
     }
     btn.textContent = '💾 Guardando ensayo…';
+    const pro = Plan.isPro();
     await Cloud.insertEnsayo({
       id, nombre: s.name.slice(0, 120), fecha: new Date(s.createdAt).toISOString(),
-      duracion: Math.round(s.durationSec || 0), temas
+      duracion: Math.round(s.durationSec || 0), temas,
+      codigo_pro: pro ? Plan.pro.codigo : null          // el servidor verifica el código y decide el vencimiento
     });
-    s.cloud = { id, link: Cloud.shareLink(id), at: Date.now() };
+    s.cloud = { id, link: Cloud.shareLink(id), at: Date.now(), expira: pro ? null : Date.now() + 7 * 864e5 };
     await DB.put('sessions', s);                // queda guardado en el teléfono: no hay que volver a subirlo
     toast('✅ ¡Subido! Mandá el link a la banda', 3000);
     navigator.vibrate && navigator.vibrate([40, 40, 40]);
@@ -1138,7 +1565,7 @@ async function uploadSession() {
 
 function waMessage() {
   const s = Detail.session;
-  return `Acá están los temas del ensayo de hoy en i3dNut SALA:\n🎸 ${s.name}\n${s.cloud.link}`;
+  return `Acá están los temas del ensayo de hoy en i3dNut SALA:\n🎸 ${s.name}\n${s.cloud.link}\n📍 Tocá "Marcar Nota" para dejar comentarios en cada tema.`;
 }
 $('#btnUpload').addEventListener('click', uploadSession);
 $('#btnCopy').addEventListener('click', async () => {
@@ -1177,6 +1604,14 @@ async function openShared(id) {
     }
     document.title = `${e.nombre} · i3dNut SALA`;
     $('#sharedName').textContent = e.nombre;
+    if (e.expirado) {
+      $('#sharedMeta').textContent = `Venció el ${fmtFecha(new Date(e.expira).getTime())}`;
+      box.innerHTML = `<div class="empty">⌛ Este ensayo era del plan Gratis y su link duraba 7 días.<br><br>Con <b>⭐ Banda PRO</b> los links no vencen.</div>`;
+      return;
+    }
+    const sx = $('#sharedExpira');
+    sx.classList.remove('hidden');
+    sx.innerHTML = e.expira ? `Link del plan Gratis · disponible hasta el <b>${fmtFecha(new Date(e.expira).getTime())}</b>` : '⭐ Ensayo de una Banda PRO';
     const d = new Date(e.fecha);
     const temas = (e.temas || []).slice().sort((a, b) => a.n - b.n);
     $('#sharedMeta').textContent = `${DIAS[d.getDay()]} ${d.toLocaleDateString('es-AR')} · ${fmtShort(e.duracion)} · ${temas.length} archivo${temas.length === 1 ? '' : 's'}`;
@@ -1185,11 +1620,35 @@ async function openShared(id) {
       return `<div class="card seg">
         <div class="seg-num">${t.n === 0 ? 'ANTES DEL PRIMER TEMA' : 'TEMA ' + t.n} · ${fmtShort((t.fin || 0) - (t.inicio || 0))}</div>
         <div style="font-size:1.15rem;font-weight:800">${esc(t.nombre)}</div>
-        <audio controls preload="none" src="${esc(t.url)}"></audio>
+        <audio controls preload="metadata" src="${esc(t.url)}" data-n="${t.n}"></audio>
         <a class="dl-link" href="${esc(t.url)}?download=${file}">⬇ Descargar</a>
       </div>`;
     }).join('');
-    box.querySelectorAll('audio').forEach(fixInfiniteDuration);
+    box.querySelectorAll('audio').forEach(audio => {
+      fixInfiniteDuration(audio);
+      const n = +audio.dataset.n;
+      const t = temas.find(x => x.n === n) || {};
+      const remotas = () => ui.list().filter(x => x.remote).length;
+      const ui = NotesUI(audio, {
+        notes: [
+          ...(t.notas || []).map(x => ({ ...x, autor: 'grabación' })),
+          ...(e.notas || []).filter(x => x.tema === n).map(x => ({ ...x, remote: true }))
+        ],
+        askAuthor: true,
+        limitMsg: () => (!e.pro && remotas() >= FREE_NOTAS)
+          ? `Este ensayo es del plan Gratis: máximo ${FREE_NOTAS} notas por tema. Con ⭐ Banda PRO son ilimitadas.` : null,
+        onAdd: async (s, texto, autor) => {
+          if (!navigator.onLine) throw new Error('Sin conexión: no se pudo guardar la nota');
+          try {
+            await Cloud.insert('notas', { ensayo_id: e.id, tema_n: n, segundo: Math.round(s * 10) / 10, texto, autor: autor || null });
+          } catch (err) {
+            if (err.status === 401 || err.status === 403) throw new Error(`No se pudo guardar: el plan Gratis permite ${FREE_NOTAS} notas por tema o el link venció.`);
+            throw err;
+          }
+          return { s, texto, autor, remote: true };
+        }
+      });
+    });
   } catch (err) {
     console.error(err);
     $('#sharedName').textContent = 'No se pudo cargar';
@@ -1198,10 +1657,200 @@ async function openShared(id) {
 }
 $('#sharedList').addEventListener('play', (e) => $('#sharedList').querySelectorAll('audio').forEach(a => a !== e.target && a.pause()), true);
 
+/* =====================================================================
+   ⭐ PLAN GRATIS / BANDA PRO
+   El código se valida contra Supabase (tabla codigos_pro). Queda guardado
+   en el teléfono para funcionar sin señal hasta su fecha de vencimiento.
+   ===================================================================== */
+const FREE_NOTAS = 3;                                 // notas por tema en el plan Gratis
+const VENTAS = {
+  mp: typeof MP_LINK !== 'undefined' ? MP_LINK : '',
+  precio: typeof PRO_PRECIO !== 'undefined' ? PRO_PRECIO : '',
+  wa: typeof WHATSAPP_VENTAS !== 'undefined' ? String(WHATSAPP_VENTAS).replace(/\D/g, '') : ''
+};
+
+function fmtFecha(ms) { const d = new Date(ms); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`; }
+function cloudExpira(c) { return c.expira === undefined ? c.at + 7 * 864e5 : c.expira; }   // links de la v3: 7 días
+
+const Plan = {
+  pro: null,                                          // { codigo, banda, vencimiento }
+  isPro() {
+    if (!this.pro) return false;
+    if (this.pro.vencimiento && new Date(this.pro.vencimiento + 'T23:59:59') < new Date()) return false;
+    return true;
+  },
+  async load() {
+    try { this.pro = JSON.parse(localStorage.getItem('i3dnut-pro') || 'null'); } catch (e) {}
+    if (!this.pro) { try { this.pro = (await DB.get('settings', 'pro')) || null; } catch (e) {} }
+  },
+  save() {
+    try { this.pro ? localStorage.setItem('i3dnut-pro', JSON.stringify(this.pro)) : localStorage.removeItem('i3dnut-pro'); } catch (e) {}
+    DB.db && DB.put('settings', this.pro, 'pro').catch(() => {});
+  },
+  async activate(code) {
+    code = (code || '').trim().toUpperCase();
+    if (!code) throw new Error('Escribí tu Código PRO');
+    if (!navigator.onLine) throw new Error('Necesitás internet para activar el código (una sola vez)');
+    if (!Cloud.configured()) throw new Error('Falta configurar Supabase en config.js');
+    const r = await Cloud.rpc('validar_codigo', { p_codigo: code });
+    if (!r) throw new Error('Código inválido o vencido. Revisalo o escribinos por WhatsApp.');
+    this.pro = { codigo: r.codigo, banda: r.banda, vencimiento: r.vencimiento };
+    this.save();
+    return this.pro;
+  },
+  remove() { this.pro = null; this.save(); },
+  async revalidate() {
+    if (!this.pro || !navigator.onLine || !Cloud.configured()) return;
+    try {
+      const r = await Cloud.rpc('validar_codigo', { p_codigo: this.pro.codigo });
+      if (!r) { this.remove(); applyPlanUI(); toast('⭐ Tu código PRO venció o fue desactivado', 4500); return; }
+      this.pro = { codigo: r.codigo, banda: r.banda, vencimiento: r.vencimiento }; this.save(); applyPlanUI();
+    } catch (e) { /* sin señal o error: se mantiene lo guardado */ }
+  }
+};
+
+/** Pinta la interfaz según el plan */
+function applyPlanUI() {
+  const pro = Plan.isPro();
+  $('#btnPro').classList.toggle('on', pro);
+  $('#btnPro').textContent = pro ? '⭐ PRO ✓' : '⭐ PRO';
+  if (!pro && document.documentElement.dataset.skin !== 'fuego') applySkin('fuego');   // Gratis = Fuego
+  if (Detail.session) renderCloud();
+}
+
+function openPro(reason) {
+  const pro = Plan.isPro();
+  $('#proReason').classList.toggle('hidden', !reason || pro);
+  $('#proReason').textContent = reason || '';
+  $('#proStatus').classList.toggle('hidden', !pro);
+  if (pro) $('#proStatus').innerHTML = `✅ Banda PRO activa: <b>${esc(Plan.pro.banda)}</b>` +
+    (Plan.pro.vencimiento ? `<br><span class="meta">Vence el ${fmtFecha(new Date(Plan.pro.vencimiento + 'T12:00:00').getTime())}</span>` : '<br><span class="meta">Sin vencimiento</span>');
+  $('#proBuy').classList.toggle('hidden', pro);
+  $('#proPrice').classList.toggle('hidden', !VENTAS.precio);
+  $('#proPrice').textContent = VENTAS.precio;
+  $('#btnComprobante').classList.toggle('hidden', !VENTAS.wa);
+  $('#btnQuitarPro').classList.toggle('hidden', !pro);
+  $('#proCode').value = '';
+  $('#proSheet').classList.remove('hidden');
+}
+function closePro() { $('#proSheet').classList.add('hidden'); }
+
+$('#btnPro').addEventListener('click', () => openPro());
+$('#proClose').addEventListener('click', closePro);
+$('#proSheet').addEventListener('click', (e) => { if (e.target.id === 'proSheet') closePro(); });
+$('#btnPagar').addEventListener('click', () => {
+  if (!VENTAS.mp || VENTAS.mp.includes('TU-LINK')) { toast('💳 Falta poner tu link de Mercado Pago en ventas.js', 4500); return; }
+  window.open(VENTAS.mp, '_blank');
+});
+$('#btnComprobante').addEventListener('click', () => {
+  const msg = '¡Hola! Pagué Banda PRO de i3dNut SALA. Te mando el comprobante. Nombre de la banda: ';
+  window.open(`https://wa.me/${VENTAS.wa}?text=${encodeURIComponent(msg)}`, '_blank');
+});
+$('#btnActivar').addEventListener('click', async () => {
+  const b = $('#btnActivar'); b.disabled = true; b.textContent = 'Validando…';
+  try {
+    const p = await Plan.activate($('#proCode').value);
+    applyPlanUI(); openPro();
+    toast(`⭐ ¡Banda PRO activada para ${p.banda}!`, 3500);
+    navigator.vibrate && navigator.vibrate([40, 40, 80]);
+  } catch (err) {
+    toast('⚠️ ' + (err instanceof TypeError ? 'Sin conexión' : err.message), 5000);
+  } finally { b.disabled = false; b.textContent = 'Activar código'; }
+});
+$('#btnQuitarPro').addEventListener('click', () => {
+  if (!confirm('¿Quitar el Código PRO de este teléfono? Lo podés volver a cargar cuando quieras.')) return;
+  Plan.remove(); applyPlanUI(); openPro();
+});
+
+/* =====================================================================
+   📍 NOTAS DE TIEMPO — sirve para temas locales y compartidos
+   cfg: { notes, onAdd(s, texto, autor), onDelete?(n), canDelete?(n),
+          limitMsg?(notes), onLimit?(msg), askAuthor? }
+   ===================================================================== */
+function fmtNota(s) {
+  s = Math.max(0, Math.floor(s));
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+  return h ? `${h}:${pad(m)}:${pad(x)}` : `${pad(m)}:${pad(x)}`;
+}
+
+/** Salta a un segundo y reproduce (aunque el audio todavía no haya cargado) */
+function seekTo(a, s) {
+  const go = () => {
+    if (isFinite(a.duration)) { a.currentTime = s; a._pendingSeek = null; }
+    else a._pendingSeek = s;                         // lo aplica fixInfiniteDuration
+  };
+  if (a.readyState >= 1) go(); else a.addEventListener('loadedmetadata', go, { once: true });
+  a.play().catch(() => {});
+}
+
+function NotesUI(audio, cfg) {
+  let notes = (cfg.notes || []).slice();
+  let pendingS = 0;
+  const wrap = document.createElement('div');
+  wrap.className = 'notes';
+  wrap.innerHTML = `
+    <button type="button" class="note-btn">📍 Marcar Nota</button>
+    <form class="note-form hidden">
+      <div class="note-row"><span class="note-time">00:00</span>
+        <input class="note-text" maxlength="140" placeholder="Ej: bajar volumen viola" enterkeyhint="done"></div>
+      ${cfg.askAuthor ? '<div class="note-row"><input class="note-autor" maxlength="40" placeholder="Tu nombre (opcional)"></div>' : ''}
+      <div class="note-actions"><button type="submit" class="note-save">Guardar nota</button><button type="button" class="note-cancel">Cancelar</button></div>
+    </form>
+    <ul class="note-list"></ul>`;
+  audio.after(wrap);
+  const form = wrap.querySelector('.note-form'), txt = wrap.querySelector('.note-text'), autorIn = wrap.querySelector('.note-autor');
+  if (autorIn) { try { autorIn.value = localStorage.getItem('i3dnut-autor') || ''; } catch (e) {} }
+
+  function render() {
+    notes.sort((a, b) => a.s - b.s);
+    const ul = wrap.querySelector('.note-list');
+    ul.innerHTML = notes.map((n, i) => `<li>
+      <button type="button" class="note-jump" data-i="${i}"><span class="t">${fmtNota(n.s)}</span><span>${esc(n.texto)}</span>${n.autor ? `<span class="a">${esc(n.autor)}</span>` : ''}</button>
+      ${cfg.canDelete && cfg.canDelete(n) ? `<button type="button" class="note-del" data-i="${i}" aria-label="Borrar nota">✕</button>` : ''}
+    </li>`).join('');
+  }
+  wrap.querySelector('.note-btn').addEventListener('click', () => {
+    const msg = cfg.limitMsg && cfg.limitMsg(notes);
+    if (msg) { toast(msg, 4500); cfg.onLimit && cfg.onLimit(msg); return; }
+    pendingS = audio.currentTime || 0;                // el segundo EXACTO, sin cortar la reproducción
+    wrap.querySelector('.note-time').textContent = fmtNota(pendingS);
+    form.classList.remove('hidden'); txt.value = ''; txt.focus();
+  });
+  wrap.querySelector('.note-cancel').addEventListener('click', () => form.classList.add('hidden'));
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const texto = txt.value.trim(); if (!texto) { txt.focus(); return; }
+    const autor = autorIn ? autorIn.value.trim() : '';
+    if (autorIn) { try { localStorage.setItem('i3dnut-autor', autor); } catch (e2) {} }
+    const save = form.querySelector('.note-save'); save.disabled = true;
+    try {
+      const n = await cfg.onAdd(pendingS, texto, autor);
+      notes.push(n); render(); form.classList.add('hidden');
+      toast(`📍 Nota en ${fmtNota(pendingS)}`, 1400);
+    } catch (err) { toast('⚠️ ' + err.message, 5000); }
+    finally { save.disabled = false; }
+  });
+  wrap.querySelector('.note-list').addEventListener('click', async (e) => {
+    const jump = e.target.closest('.note-jump'), del = e.target.closest('.note-del');
+    if (jump) seekTo(audio, notes[+jump.dataset.i].s);
+    if (del) {
+      const n = notes[+del.dataset.i];
+      if (!confirm(`¿Borrar la nota "${n.texto}"?`)) return;
+      await cfg.onDelete(n); notes = notes.filter(x => x !== n); render();
+    }
+  });
+  render();
+  return {
+    list: () => notes.slice(),
+    setRemote(remote) { notes = notes.filter(n => !n.remote).concat(remote); render(); }
+  };
+}
+
 $('#btnDeleteSession').addEventListener('click', async () => {
   const s = Detail.session; if (!s) return;
   if (!confirm(`¿Borrar el ensayo "${s.name}" completo? No se puede deshacer.`)) return;
   await DB.delByIndex('segments', 'bySession', s.id);
+  await DB.delByIndex('notas', 'bySession', s.id);
   await DB.del('sessions', s.id);
   toast('Ensayo borrado', 1200);
   openList();
@@ -1215,7 +1864,7 @@ $('#btnDeleteSession').addEventListener('click', async () => {
     // Skin: localStorage primero; si no hay, se toma la copia de IndexedDB
     let skin = null; try { skin = localStorage.getItem('i3dnut-skin'); } catch (e) {}
     if (!skin) skin = await DB.get('settings', 'skin');
-    applySkin(skin || 'fuego', !!skin);
+    applySkin(skin || 'fuego', !!skin);     // (applyPlanUI vuelve a Fuego si no hay PRO)
     await recoverInterrupted();
   } catch (err) {
     console.error(err);
@@ -1223,6 +1872,9 @@ $('#btnDeleteSession').addEventListener('click', async () => {
   }
   // Pide al navegador que NO borre los ensayos aunque falte espacio
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  await Plan.load();
+  applyPlanUI();
+  Plan.revalidate();                        // si hay internet, confirma que el código siga vigente
   const sharedId = new URLSearchParams(location.search).get('ensayo');
   if (sharedId) {
     openShared(sharedId);                    // alguien abrió un link de la banda

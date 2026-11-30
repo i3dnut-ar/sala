@@ -1,17 +1,19 @@
 /* =========================================================
-   i3dNut SALA — Service Worker v3
+   i3dNut SALA — Service Worker v5
    - La app se guarda en el teléfono: abre sin señal (Modo Avión).
    - Supabase (subidas, links compartidos, audios en la nube): SIEMPRE por la red
      (NetworkOnly). Nunca se guarda en caché ni bloquea el modo offline.
-   - config.js: primero la red (para que tomes al instante los datos que pegues),
-     y si no hay señal, la copia guardada.
+   - config.js y ventas.js → NetworkFirst: con señal baja lo último que editaste en GitHub
+     (claves, precio en pesos, link de Mercado Pago, WhatsApp); sin señal usa la copia
+     guardada, así la app abre igual 100% offline.
    Para publicar una versión nueva, cambiá el número de CACHE.
    ========================================================= */
-const CACHE = 'i3dnut-sala-v3';
+const CACHE = 'i3dnut-sala-v5';
 const ASSETS = [
   './',
   './index.html',
   './config.js',
+  './ventas.js',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
@@ -28,7 +30,7 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// Activación: borra las cachés v1/v2 y toma el control de inmediato
+// Activación: borra las cachés v1–v4 y toma el control de inmediato
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
@@ -46,15 +48,17 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (req.method !== 'GET') return;
 
-  // 2) config.js → red primero, caché si no hay señal
-  if (url.pathname.endsWith('/config.js')) {
+  // 2) config.js / ventas.js → red primero, caché si no hay señal
+  const editable = ['/config.js', '/ventas.js'].find((f) => url.pathname.endsWith(f));
+  if (editable) {
+    const key = '.' + editable;
     event.respondWith(
       fetch(req, { cache: 'no-store' })
         .then((res) => {
-          if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./config.js', copy)); }
+          if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(key, copy)); }
           return res;
         })
-        .catch(() => caches.match('./config.js'))
+        .catch(() => caches.match(key))
     );
     return;
   }
