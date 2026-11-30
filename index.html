@@ -11,7 +11,7 @@
 <meta name="description" content="i3dNut SALA: grabá tus ensayos sin señal, marcá cada tema y compartilo con tu banda.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>i3dNut SALA</title>
 
 <!-- Aplica el skin guardado ANTES de pintar, para evitar un "flash" de colores -->
@@ -64,9 +64,8 @@ button:disabled { opacity: .35; pointer-events: none; }
   position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between;
   padding: 12px 16px; background: var(--bg); border-bottom: 1px solid var(--line);
 }
-.brand { font-size: 1.35rem; letter-spacing: .02em; font-weight: 800; }
-.brand .i3d { color: var(--primary); }
-.brand .sala { background: var(--primary); color: var(--on-primary); padding: 2px 8px; border-radius: 8px; margin-left: 4px; font-size: 1rem; vertical-align: 2px; }
+.brand { margin: 0; line-height: 0; }
+.brand img { height: 32px; width: auto; display: block; }
 .top-actions { display: flex; gap: 8px; }
 .icon-btn {
   min-width: 48px; height: 48px; padding: 0 12px; border-radius: 14px; background: var(--card);
@@ -191,7 +190,7 @@ footer b { color: var(--primary); }
 <body>
 <!-- ===================== ENCABEZADO ===================== -->
 <header class="topbar">
-  <div class="brand"><span class="i3d">i3dNut</span><span class="sala">SALA</span></div>
+  <h1 class="brand"><img src="logo-sala.png" alt="i3dNut SALA" width="196" height="32"></h1>
   <div class="top-actions">
     <button id="btnList" class="icon-btn" aria-label="Mis ensayos">📁</button>
     <button id="btnSkin" class="icon-btn" aria-label="Cambiar skin">🎨</button>
@@ -262,7 +261,7 @@ footer b { color: var(--primary); }
   <button id="btnMic" class="btn-outline">🎤 Activar micrófono y medir nivel</button>
 </div>
 
-<footer>Desarrollado por <b>i3dNut®</b></footer>
+<footer>Desarrollado por <b>i3dNut®</b> · <span style="opacity:.6">v2</span></footer>
 <div id="toast" class="toast"></div>
 <div id="overlay" class="overlay hidden"><span id="overlayText">Guardando…</span></div>
 
@@ -296,9 +295,11 @@ function fmtShort(sec) {
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
 function fmtMB(bytes) { return (bytes / 1048576).toFixed(bytes > 1e9 ? 0 : 1) + ' MB'; }
+const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+/** Nombre automático: "Ensayo Lunes 30/11 - 21:00" */
 function defaultName() {
   const d = new Date();
-  return `Ensayo ${d.toLocaleDateString('es-AR')} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `Ensayo ${DIAS[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth() + 1)} - ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 /** Limpia un texto para usarlo como nombre de archivo */
 function safeFile(s) { return (s || '').replace(/[\\/:*?"<>|]+/g, '-').trim() || 'tema'; }
@@ -402,7 +403,7 @@ const AudioEngine = {
     if (this.ready) { if (this.ctx.state !== 'running') await this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     // El contexto se crea y "despierta" dentro del toque del usuario (requisito de iOS)
-    this.ctx = this.ctx || new AC();
+    this.ctx = new AC();
     const resumed = this.ctx.resume();
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -456,6 +457,16 @@ const AudioEngine = {
     startMeter();
   },
 
+  /** Apaga el micrófono por completo (desaparece el indicador naranja y no gasta batería) */
+  release() {
+    if (!this.ready && !this.stream) return;
+    try { this.stream && this.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    try { this.ctx && this.ctx.close(); } catch (e) {}
+    this.stream = this.ctx = this.gainNode = this.limiter = this.analyser = this.rawAnalyser = this.dest = null;
+    this.ready = false;
+    $('#btnMic').classList.remove('hidden');
+  },
+
   setGainDb(db) {
     if (this.gainNode) this.gainNode.gain.setTargetAtTime(dbToGain(db), this.ctx.currentTime, 0.03);
   }
@@ -492,6 +503,12 @@ function startMeter() {
   const toPct = (db) => Math.min(100, Math.max(0, (db + 60) / 60 * 100));  // escala -60 dB .. 0 dB
 
   (function loop() {
+    if (!AudioEngine.ready) {                 // micrófono apagado: vúmetro en cero y se frena el loop
+      meterRunning = false;
+      fill.style.width = '0%'; peakEl.style.left = '0'; meter.classList.remove('clipping');
+      lamp.classList.remove('on'); warn.classList.add('hidden');
+      return;
+    }
     AudioEngine.analyser.getFloatTimeDomainData(buf);
     AudioEngine.rawAnalyser.getFloatTimeDomainData(rawBuf);
     let peak = 0, rawPeak = 0;
@@ -644,6 +661,7 @@ const Rec = {
     this.session.status = 'done';
     await DB.put('sessions', this.session);
     keepAwake(false);
+    AudioEngine.release();                    // 🎤 apagado apenas termina el ensayo
 
     const id = this.session.id;
     this.session = null; this.cur = null; this.closing = []; this.state = 'idle';
@@ -709,7 +727,9 @@ async function keepAwake(on) {
   } catch (e) { /* no soportado: se sigue igual */ }
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && (Rec.state === 'recording' || Rec.state === 'paused')) keepAwake(true);
+  const busy = Rec.state === 'recording' || Rec.state === 'paused' || Rec.state === 'stopping';
+  if (document.visibilityState === 'visible' && busy) keepAwake(true);
+  if (document.visibilityState === 'hidden' && !busy) AudioEngine.release();   // no dejar el mic abierto en segundo plano
 });
 window.addEventListener('beforeunload', (e) => {
   if (Rec.state === 'recording' || Rec.state === 'paused') { e.preventDefault(); e.returnValue = ''; }
@@ -744,6 +764,7 @@ function show(name) {
   $('#btnList').textContent = name === 'list' || name === 'detail' ? '🎙' : '📁';
   $('#btnList').setAttribute('aria-label', name === 'list' || name === 'detail' ? 'Grabar' : 'Mis ensayos');
   if (name !== 'detail') releaseDetail();
+  if ((name === 'list' || name === 'detail') && Rec.state === 'idle') AudioEngine.release();
   window.scrollTo(0, 0);
 }
 $('#btnList').addEventListener('click', () => {
@@ -906,7 +927,7 @@ function downloadFile(file) {
 let decodeCtx = null;
 async function toWav(blob) {
   const AC = window.AudioContext || window.webkitAudioContext;
-  const ctx = AudioEngine.ctx || decodeCtx || (decodeCtx = new AC());
+  const ctx = decodeCtx || (decodeCtx = new AC());
   const ab = await blob.arrayBuffer();
   const audio = await new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej));  // forma compatible con Safari viejo
   return encodeWav(audio);
@@ -966,7 +987,14 @@ $('#btnDeleteSession').addEventListener('click', async () => {
 
   // Service Worker: guarda la app en el teléfono para que abra sin internet
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW no registrado', err));
+    // Cuando se instala una versión nueva, recarga UNA vez (nunca en medio de una grabación)
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded || Rec.state !== 'idle') return;
+      reloaded = true; location.reload();
+    });
   }
 })();
 </script>

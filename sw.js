@@ -1,18 +1,30 @@
 /* =========================================================
-   i3dNut SALA — Service Worker
+   i3dNut SALA — Service Worker v2
    Guarda la app en el teléfono la primera vez que se abre con internet.
-   Después abre siempre desde la caché: funciona en la sala sin señal.
+   Después abre siempre desde la caché: funciona en la sala sin señal (Modo Avión).
    Para publicar una versión nueva, cambiá el número de CACHE.
    ========================================================= */
-const CACHE = 'i3dnut-sala-v1';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'i3dnut-sala-v2';
+const ASSETS = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './icon-192.png',
+  './icon-512.png',
+  './apple-touch-icon.png',
+  './logo-sala.png'
+];
 
-// Instalación: descarga y guarda todos los archivos de la app
+// Instalación: descarga TODOS los archivos frescos (sin la caché vieja del navegador)
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
-// Activación: borra cachés de versiones viejas
+// Activación: borra la caché de la v1 y toma el control de inmediato
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()

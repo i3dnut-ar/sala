@@ -1,11 +1,14 @@
-# i3dNut SALA — MVP
+# i3dNut SALA — v2
 
-Archivos (todos van juntos en la misma carpeta):
+Archivos (todos sueltos en la raíz del repositorio):
 - index.html → la app completa (HTML + CSS + JS, sin librerías externas)
-- sw.js → service worker (hace que abra sin internet)
-- manifest.webmanifest + icon-192.png + icon-512.png → para instalarla como app
+- sw.js → service worker v2 (hace que abra sin internet / Modo Avión)
+- manifest.webmanifest → datos para instalarla como app
+- icon-192.png, icon-512.png, apple-touch-icon.png → íconos (Android / iPhone)
+- logo-sala.png → logotipo del encabezado
 
-Requisito: tiene que servirse por HTTPS (GitHub Pages, Netlify, Cloudflare Pages o tu dominio).
-El micrófono y el modo offline no funcionan abriendo el archivo directo desde el celular.
+Novedades v2: logo e íconos nuevos, el micrófono se apaga al terminar el ensayo,
+nombre automático con día de la semana ("Ensayo Lunes 30/11 - 21:00").
 
-Para publicar una versión nueva: cambiá `i3dnut-sala-v1` por `v2` en sw.js.
+Requisito: servirse por HTTPS (GitHub Pages).
+Para publicar una versión nueva: cambiá `i3dnut-sala-v2` por `v3` en sw.js.
