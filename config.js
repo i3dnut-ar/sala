@@ -8,7 +8,7 @@
    ===================================================================== */
 window.I3D_CONFIG = {
   // Ejemplo: 'https://abcdefghijklmnop.supabase.co'
-  SUPABASE_URL: 'https://fyghfccikqntjkfmjbpf.supabase.co/rest/v1/',
+  SUPABASE_URL: 'https://fyghfccikqntjkfmjbpf.supabase.co',
 
   // Ejemplo: 'sb_publishable_xxxxxxxx'  (o la clave "anon" larga que empieza con eyJ...)
   SUPABASE_ANON_KEY: 'sb_publishable_6KjgF2hPA1-Ul-5hyKARhA_EQs8KywF'
