@@ -22,10 +22,16 @@ const ASSETS = [
 ];
 
 // Instalación: descarga TODOS los archivos frescos (sin la caché vieja del navegador)
+// (config.js y ventas.js son opcionales: si falta alguno, la app igual queda instalada offline)
+const OPCIONALES = ['./config.js', './ventas.js'];
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((c) => c.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' }))))
+      .then((c) => Promise.all(ASSETS.map((url) =>
+        c.add(new Request(url, { cache: 'reload' })).catch((err) => {
+          if (!OPCIONALES.includes(url)) throw err;          // los archivos de la app sí son obligatorios
+        })
+      )))
       .then(() => self.skipWaiting())
   );
 });
