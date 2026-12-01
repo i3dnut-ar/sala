@@ -1,15 +1,20 @@
-# i3dNut SALA — v5 (Versión de Lanzamiento)
+# i3dNut SALA — v6 (Versión Comercial Automática)
 
-Novedad: 🤖 Corte Automático (Manos Libres) — gratis para todos.
-- EN ESPERA → si el volumen supera la línea 4 s seguidos, arranca el tema (con 2 s de pre-buffer).
-- 15 s de silencio (debajo de la línea) → corta y guarda el tema, y vuelve a EN ESPERA.
-- Fragmentos de menos de 30 s de música se descartan solos (charlas, afinaciones).
-- Sensibilidad: Sala Chica / Normal / Banda Fuerte (mueve la línea blanca del vúmetro).
+Novedades:
+- 🕺 Avatares animados (Banda PRO): Rock Nacional, Heavy Metal, Folklore, Pop/Indie y Cumbia.
+- 📱 Máximo 2 celulares por Código PRO.
+- 💳 Cobro automático: Mercado Pago → Supabase crea el código → la app se activa sola.
 
-Archivos de este paquete (subilos todos a la raíz del repo):
-index.html, sw.js (v5), manifest.webmanifest, icon-192.png, icon-512.png,
-apple-touch-icon.png, logo-sala.png, LEEME.md
+Archivos para GitHub (este zip): index.html, sw.js (v6), manifest, íconos, logo, LEEME.md
+⚠️ NO vienen config.js ni ventas.js: los tuyos quedan como están.
 
-⚠️ NO vienen config.js ni ventas.js: los tuyos quedan como están en GitHub.
-Base de datos: no cambia. supabase-v4.sql sigue siendo la versión vigente.
-Para publicar una versión nueva: cambiá `i3dnut-sala-v5` por `v6` en sw.js.
+Para Supabase (archivos aparte, NO van a GitHub):
+- supabase-v6.sql  → SQL Editor → Run (sobre la v4)
+- mp-webhook       → Edge Function (ver guía)
+Secrets de la Edge Function: MP_ACCESS_TOKEN, PRO_PRECIO_ARS (y opcional PRO_DIAS)
+
+Comandos útiles (SQL Editor):
+  select crear_codigo_pro('Banda amiga', 1);                                -- código de cortesía (1 mes)
+  update codigos_pro set dispositivos = '{}' where codigo = 'PRO-...';      -- liberar los 2 celulares
+  update codigos_pro set activo = false where codigo = 'PRO-...';           -- desactivar un código
+  select codigo, email, vencimiento, dispositivos from codigos_pro where origen = 'mercadopago' order by creado desc;  -- ventas

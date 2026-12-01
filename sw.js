@@ -1,14 +1,14 @@
 /* =========================================================
-   i3dNut SALA — Service Worker v5
+   i3dNut SALA — Service Worker v6
    - La app se guarda en el teléfono: abre sin señal (Modo Avión).
-   - Supabase (subidas, links compartidos, audios en la nube): SIEMPRE por la red
+   - Supabase (subidas, links, audios en la nube, pagos con Mercado Pago): SIEMPRE por la red
      (NetworkOnly). Nunca se guarda en caché ni bloquea el modo offline.
    - config.js y ventas.js → NetworkFirst: con señal baja lo último que editaste en GitHub
      (claves, precio en pesos, link de Mercado Pago, WhatsApp); sin señal usa la copia
      guardada, así la app abre igual 100% offline.
    Para publicar una versión nueva, cambiá el número de CACHE.
    ========================================================= */
-const CACHE = 'i3dnut-sala-v5';
+const CACHE = 'i3dnut-sala-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -36,7 +36,7 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// Activación: borra las cachés v1–v4 y toma el control de inmediato
+// Activación: borra las cachés v1–v5 y toma el control de inmediato
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()

@@ -204,6 +204,46 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
 .auto-panel.rec .auto-progress div { background: var(--primary); }
 .auto-cut { height: 52px; border-radius: 14px; font-weight: 900; background: color-mix(in srgb, var(--text) 12%, transparent); }
 
+/* ---------- Avatares animados (v6) ---------- */
+.av-stage { --lv: 0; --b: 0; --s: 0; --j: 0; display: flex; align-items: center; gap: 14px; background: var(--card); border-radius: var(--radius); padding: 8px 14px 8px 8px; }
+.av-btn { width: 112px; height: 126px; padding: 0; background: none; flex: none; }
+.av-svg, .av-svg svg { width: 100%; height: 100%; display: block; }
+.av-meta { display: flex; flex-direction: column; gap: 4px; }
+.av-meta b { font-size: 1.05rem; }
+.av-meta span { font-size: .8rem; color: var(--muted); }
+#slotAvatarRec .av-stage { justify-content: center; padding: 4px; background: transparent; }
+#slotAvatarRec .av-btn { width: 96px; height: 108px; }
+#slotAvatarRec .av-meta { display: none; }
+.av-stage.float { position: fixed; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 30; padding: 4px; border-radius: 22px; box-shadow: 0 8px 30px rgba(0,0,0,.6); border: 2px solid color-mix(in srgb, var(--primary) 50%, transparent); }
+.av-stage.float .av-btn { width: 78px; height: 88px; }
+.av-stage.float .av-meta { display: none; }
+.av .av-glow { fill: var(--primary); opacity: calc(.07 + var(--lv) * .4); transform-box: fill-box; transform-origin: center; transform: scale(calc(.82 + var(--lv) * .22)); }
+.av .av-body { transform-origin: 100px 224px; transform: translate(calc(var(--j) * 1px), calc(var(--lv) * -3px)) rotate(calc(var(--b) * 2.5deg)); }
+.av .av-head { transform: translate(calc(var(--j) * 1px), calc(var(--lv) * 3px)) rotate(calc(var(--b) * 10deg)); }
+.av .av-arm { transform: rotate(calc(var(--s) * 16deg)); }
+.av .av-mouth { transform-box: fill-box; transform-origin: center; transform: scaleY(calc(1 + var(--lv) * 2.4)); }
+.av-metal .av-head { transform: translateY(calc(var(--lv) * var(--b) * 10px + var(--lv) * 4px)) rotate(calc(var(--b) * 26deg)); }
+.av-metal .av-hair { transform: rotate(calc(var(--b) * -16deg)); }
+.av-metal .av-arm { transform: translateY(calc(var(--s) * -6px)) rotate(calc(var(--s) * 8deg)); }
+.av-folk .av-arm { transform: rotate(calc(var(--s) * 26deg)); }
+.av-pop .av-arm { transform: translateY(calc(var(--s) * 4px)); }
+.av-cumbia .av-body { transform: translate(calc(var(--b) * 5px), calc(var(--lv) * -4px)) rotate(calc(var(--b) * 4deg)); }
+.av-locked { display: flex; flex-direction: column; gap: 6px; align-items: center; padding: 10px; border-radius: var(--radius); background: var(--card); cursor: pointer; }
+.av-minis { display: flex; gap: 4px; filter: grayscale(1) brightness(.55); }
+.av-mini { width: 46px; height: 52px; }
+.av-mini svg { width: 100%; height: 100%; }
+.av-lock-txt { font-size: .82rem; color: var(--muted); text-align: center; }
+.av-lock-txt b { color: var(--secondary); }
+.av-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.av-opt { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; border-radius: 16px; background: color-mix(in srgb, var(--text) 6%, transparent); border: 2px solid transparent; font-weight: 800; font-size: .85rem; }
+.av-opt svg { width: 100px; height: 112px; }
+.av-opt.on { border-color: var(--secondary); }
+.pago-pend { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--secondary) 14%, transparent); font-weight: 700; text-align: center; }
+.recuperar { border-radius: 14px; background: color-mix(in srgb, var(--text) 5%, transparent); padding: 10px 12px; }
+.recuperar summary { font-weight: 800; cursor: pointer; color: var(--muted); }
+.recuperar[open] { display: flex; flex-direction: column; gap: 8px; }
+.pro-code { font-family: ui-monospace, monospace; font-weight: 900; letter-spacing: .06em; -webkit-user-select: all; user-select: all; }
+
 /* ---------- Banda PRO ---------- */
 .pro-btn { color: var(--secondary); border: 2px solid color-mix(in srgb, var(--secondary) 55%, transparent); font-size: .95rem; white-space: nowrap; }
 .pro-btn.on { background: var(--secondary); color: var(--on-secondary); border-color: var(--secondary); }
@@ -292,6 +332,7 @@ footer b { color: var(--primary); }
 <main>
   <!-- ========== ESTADO 1: LISTA PARA GRABAR ========== -->
   <section id="viewReady" class="view">
+    <div id="slotAvatarReady"></div>
     <div>
       <div class="label" style="margin-bottom:8px">Nombre del ensayo (opcional)</div>
       <input id="sessionName" class="name-input" type="text" maxlength="60" autocomplete="off" enterkeyhint="done">
@@ -306,6 +347,7 @@ footer b { color: var(--primary); }
   <!-- ========== ESTADO 2: GRABANDO EN VIVO ========== -->
   <section id="viewRecording" class="view hidden">
     <div class="rec-status"><span class="live-dot"></span><span id="recState">GRABANDO</span></div>
+    <div id="slotAvatarRec"></div>
     <div id="clock" class="clock">00:00:00</div>
     <div class="now-song">Ahora: <b id="currentSong">Previa</b> · <span id="markCount">0</span> temas marcados</div>
     <button id="btnMark" class="mark-btn">MARCAR<br>NUEVO TEMA<small>La grabación no se corta</small></button>
@@ -398,6 +440,20 @@ footer b { color: var(--primary); }
   <button id="btnMic" class="btn-outline">🎤 Activar micrófono y medir nivel</button>
 </div>
 
+<!-- 🕺 Avatar animado (Banda PRO) y vista previa con candado (Gratis) -->
+<div id="avatarStage" class="av-stage hidden">
+  <button id="avatarPick" class="av-btn" type="button" aria-label="Cambiar avatar"><div id="avatarSvg" class="av-svg"></div></button>
+  <div class="av-meta"><b id="avatarName"></b><span>Tocá para cambiar de estilo</span></div>
+</div>
+<div id="avatarLocked" class="av-locked hidden" role="button" tabindex="0"></div>
+<div id="avatarSheet" class="sheet hidden" role="dialog" aria-modal="true">
+  <div class="sheet-card">
+    <div class="sheet-head"><h2>🕺 Elegí tu avatar</h2><button id="avatarClose" class="sheet-close" aria-label="Cerrar">✕</button></div>
+    <div class="plan-note">Se mueve con el volumen real de la sala y de tus temas.</div>
+    <div id="avatarGrid" class="av-grid"></div>
+  </div>
+</div>
+
 <!-- ⭐ Hoja Banda PRO -->
 <div id="proSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="proTitle">
   <div class="sheet-card">
@@ -408,22 +464,35 @@ footer b { color: var(--primary); }
       <li>🎨 Skins <b>Consola Vintage 70s</b> y <b>Pedalera Neón</b></li>
       <li>♾️ Links de la nube <b>sin vencimiento</b> <span class="meta">(Gratis: 7 días)</span></li>
       <li>📍 <b>Notas ilimitadas</b> por tema <span class="meta">(Gratis: 3)</span></li>
+      <li>🕺 <b>Avatares animados</b> que bailan con tu banda: Rock, Metal, Folklore, Pop/Indie y Cumbia</li>
+      <li>📱 Usalo en <b>2 celulares</b> con el mismo código</li>
     </ul>
     <div class="plan-note">Gratis para siempre: grabación offline ilimitada, corte de temas y subida a la nube.</div>
     <div id="proBuy" class="cloud">
       <div id="proPrice" class="pro-price hidden"></div>
-      <button id="btnPagar" class="wide-btn mp-btn">💳 Pagar con Mercado Pago</button>
-      <button id="btnComprobante" class="wide-btn wa-btn hidden">🟢 Mandar comprobante por WhatsApp</button>
-      <div class="plan-note">Después de pagar, te mandamos tu <b>Código PRO</b> por WhatsApp.</div>
+      <button id="btnPagar" class="wide-btn mp-btn">💳 Suscribirme con Mercado Pago</button>
+      <div class="plan-note">Pago único por <b>30 días</b>, en pesos. Al volver a la app, <b>Banda PRO se activa sola</b>.</div>
+      <div id="pagoPend" class="pago-pend hidden">
+        <div id="pagoPendTxt">⏳ Esperando la confirmación de Mercado Pago…</div>
+        <button id="btnVerificar" class="wide-btn act-btn">Ya pagué: verificar ahora</button>
+      </div>
+      <details class="recuperar">
+        <summary>¿Pagaste y no se activó?</summary>
+        <div class="plan-note">Usá el mail de tu cuenta de Mercado Pago y el <b>número de operación</b> del comprobante.</div>
+        <input id="recEmail" class="name-input" type="email" placeholder="tu@mail.com" autocomplete="email">
+        <input id="recPago" class="name-input" type="text" inputmode="numeric" placeholder="N.º de operación (ej: 1324567890)">
+        <button id="btnRecuperar" class="wide-btn act-btn">Recuperar mi código</button>
+      </details>
+      <button id="btnComprobante" class="wide-btn wa-btn hidden">🟢 Ayuda por WhatsApp</button>
     </div>
-    <div class="label">Código PRO</div>
+    <div class="label">Código PRO <span class="meta">(regalo o cortesía)</span></div>
     <input id="proCode" class="name-input code-input" type="text" placeholder="PRO-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40">
     <button id="btnActivar" class="wide-btn act-btn">Activar código</button>
     <button id="btnQuitarPro" class="link-btn hidden">Quitar el código de este teléfono</button>
   </div>
 </div>
 
-<footer>Desarrollado por <b>i3dNut®</b> · <span style="opacity:.6">v5</span></footer>
+<footer>Desarrollado por <b>i3dNut®</b> · <span style="opacity:.6">v6</span></footer>
 <div id="toast" class="toast"></div>
 <div id="overlay" class="overlay hidden"><span id="overlayText">Guardando…</span></div>
 
@@ -1180,6 +1249,7 @@ function show(name) {
   $('#btnList').textContent = name === 'list' || name === 'detail' ? '🎙' : '📁';
   $('#btnList').setAttribute('aria-label', name === 'list' || name === 'detail' ? 'Grabar' : 'Mis ensayos');
   if (name !== 'detail') releaseDetail();
+  if (typeof Avatar !== 'undefined') Avatar.render();
   if ((name === 'list' || name === 'detail') && Rec.state === 'idle') AudioEngine.release();
   window.scrollTo(0, 0);
 }
@@ -1258,6 +1328,7 @@ async function openDetail(id) {
     fixInfiniteDuration(audio);
     // 📍 Notas de tiempo guardadas en el teléfono (y las que deje la banda en el link)
     const item = Detail.items.get(seg.id);
+    item.audio = audio;
     item.notes = NotesUI(audio, {
       notes: notasLocales.filter(n => n.segId === seg.id).map(n => ({ ...n, local: true })),
       canDelete: (n) => n.local,
@@ -1663,6 +1734,19 @@ $('#sharedList').addEventListener('play', (e) => $('#sharedList').querySelectorA
    en el teléfono para funcionar sin señal hasta su fecha de vencimiento.
    ===================================================================== */
 const FREE_NOTAS = 3;                                 // notas por tema en el plan Gratis
+
+/* 📱 Identificador único y permanente de ESTE celular/navegador (para el límite de 2 por código) */
+const DEVICE_ID = (() => {
+  let d = null;
+  try { d = localStorage.getItem('i3dnut-device'); } catch (e) {}
+  if (!d) {
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    d = 'cel-' + Array.from(crypto.getRandomValues(new Uint8Array(20)), b => abc[b % abc.length]).join('');
+    try { localStorage.setItem('i3dnut-device', d); } catch (e) {}
+  }
+  return d;
+})();
+const MSG_LIMITE = 'Este código Banda PRO ya alcanzó el límite máximo de 2 celulares.';
 const VENTAS = {
   mp: typeof MP_LINK !== 'undefined' ? MP_LINK : '',
   precio: typeof PRO_PRECIO !== 'undefined' ? PRO_PRECIO : '',
@@ -1692,19 +1776,31 @@ const Plan = {
     if (!code) throw new Error('Escribí tu Código PRO');
     if (!navigator.onLine) throw new Error('Necesitás internet para activar el código (una sola vez)');
     if (!Cloud.configured()) throw new Error('Falta configurar Supabase en config.js');
-    const r = await Cloud.rpc('validar_codigo', { p_codigo: code });
-    if (!r) throw new Error('Código inválido o vencido. Revisalo o escribinos por WhatsApp.');
-    this.pro = { codigo: r.codigo, banda: r.banda, vencimiento: r.vencimiento };
+    const r = await Cloud.rpc('activar_codigo', { p_codigo: code, p_device: DEVICE_ID });
+    if (!r || !r.ok) {
+      if (r && r.error === 'limite') throw new Error(MSG_LIMITE);
+      throw new Error('Código inválido o vencido. Revisalo o escribinos.');
+    }
+    this.pro = { codigo: r.codigo, banda: r.banda, vencimiento: r.vencimiento, disp: r.dispositivos };
     this.save();
     return this.pro;
   },
-  remove() { this.pro = null; this.save(); },
+  remove() {
+    // Libera el lugar de este celular para que el código se pueda usar en otro
+    if (this.pro && navigator.onLine && Cloud.configured())
+      Cloud.rpc('liberar_dispositivo', { p_codigo: this.pro.codigo, p_device: DEVICE_ID }).catch(() => {});
+    this.pro = null; this.save();
+  },
   async revalidate() {
     if (!this.pro || !navigator.onLine || !Cloud.configured()) return;
     try {
-      const r = await Cloud.rpc('validar_codigo', { p_codigo: this.pro.codigo });
-      if (!r) { this.remove(); applyPlanUI(); toast('⭐ Tu código PRO venció o fue desactivado', 4500); return; }
-      this.pro = { codigo: r.codigo, banda: r.banda, vencimiento: r.vencimiento }; this.save(); applyPlanUI();
+      const r = await Cloud.rpc('activar_codigo', { p_codigo: this.pro.codigo, p_device: DEVICE_ID });
+      if (!r || !r.ok) {
+        this.pro = null; this.save(); applyPlanUI();
+        toast(r && r.error === 'limite' ? '⭐ ' + MSG_LIMITE : '⭐ Tu código PRO venció o fue desactivado', 5000);
+        return;
+      }
+      this.pro = { codigo: r.codigo, banda: r.banda, vencimiento: r.vencimiento, disp: r.dispositivos }; this.save(); applyPlanUI();
     } catch (e) { /* sin señal o error: se mantiene lo guardado */ }
   }
 };
@@ -1716,6 +1812,7 @@ function applyPlanUI() {
   $('#btnPro').textContent = pro ? '⭐ PRO ✓' : '⭐ PRO';
   if (!pro && document.documentElement.dataset.skin !== 'fuego') applySkin('fuego');   // Gratis = Fuego
   if (Detail.session) renderCloud();
+  Avatar.render();
 }
 
 function openPro(reason) {
@@ -1724,7 +1821,10 @@ function openPro(reason) {
   $('#proReason').textContent = reason || '';
   $('#proStatus').classList.toggle('hidden', !pro);
   if (pro) $('#proStatus').innerHTML = `✅ Banda PRO activa: <b>${esc(Plan.pro.banda)}</b>` +
-    (Plan.pro.vencimiento ? `<br><span class="meta">Vence el ${fmtFecha(new Date(Plan.pro.vencimiento + 'T12:00:00').getTime())}</span>` : '<br><span class="meta">Sin vencimiento</span>');
+    (Plan.pro.vencimiento ? `<br><span class="meta">Vence el ${fmtFecha(new Date(Plan.pro.vencimiento + 'T12:00:00').getTime())}</span>` : '<br><span class="meta">Sin vencimiento</span>') +
+    `<br><span class="meta">Tu código:</span> <span class="pro-code">${esc(Plan.pro.codigo)}</span>` +
+    `<br><span class="meta">${Plan.pro.disp >= 2 ? '📱📱 Ya está en 2 celulares (máximo)' : '📱 Lo podés cargar en 1 celular más'}</span>`;
+  Pago.renderPend();
   $('#proBuy').classList.toggle('hidden', pro);
   $('#proPrice').classList.toggle('hidden', !VENTAS.precio);
   $('#proPrice').textContent = VENTAS.precio;
@@ -1738,12 +1838,117 @@ function closePro() { $('#proSheet').classList.add('hidden'); }
 $('#btnPro').addEventListener('click', () => openPro());
 $('#proClose').addEventListener('click', closePro);
 $('#proSheet').addEventListener('click', (e) => { if (e.target.id === 'proSheet') closePro(); });
-$('#btnPagar').addEventListener('click', () => {
-  if (!VENTAS.mp || VENTAS.mp.includes('TU-LINK')) { toast('💳 Falta poner tu link de Mercado Pago en ventas.js', 4500); return; }
-  window.open(VENTAS.mp, '_blank');
-});
+/* =====================================================================
+   💳 COBRO AUTOMÁTICO con Mercado Pago (Edge Function mp-webhook)
+   1. La app crea un "intento" secreto y pide el link de pago a Supabase.
+   2. Mercado Pago avisa a Supabase cuando el pago se aprueba → se crea el código.
+   3. La app consulta su intento y se activa sola. Sin WhatsApp, sin códigos a mano.
+   ===================================================================== */
+const Pago = {
+  timer: null,
+  fnUrl() { return `${Cloud.url}/functions/v1/mp-webhook`; },
+  get pend() { try { return JSON.parse(localStorage.getItem('i3dnut-pago') || 'null'); } catch (e) { return null; } },
+  set pend(v) { try { v ? localStorage.setItem('i3dnut-pago', JSON.stringify(v)) : localStorage.removeItem('i3dnut-pago'); } catch (e) {} },
+
+  async iniciar() {
+    if (!navigator.onLine) { toast('Necesitás internet para pagar', 3500); return; }
+    if (!Cloud.configured()) { toast('⚙️ Falta configurar Supabase en config.js', 4500); return; }
+    const b = $('#btnPagar'); b.disabled = true; b.textContent = 'Abriendo Mercado Pago…';
+    const intento = Cloud.newId() + Cloud.newId();                          // 32 caracteres secretos
+    try {
+      const res = await fetch(this.fnUrl(), {
+        method: 'POST',
+        headers: Cloud.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ accion: 'crear', intento, device: DEVICE_ID, volver: location.origin + location.pathname })
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.url) throw new Error(j.error || `Error ${res.status}`);
+      this.pend = { intento, at: Date.now() };
+      location.href = j.url;                                                  // checkout de Mercado Pago
+    } catch (err) {
+      console.error(err);
+      // Plan B: si el cobro automático no está configurado, usa el link fijo de ventas.js
+      if (VENTAS.mp && !VENTAS.mp.includes('TU-LINK')) { toast('Abriendo el link de pago…', 2500); window.open(VENTAS.mp, '_blank'); }
+      else toast('⚠️ No se pudo iniciar el pago: ' + err.message, 6000);
+    } finally { b.disabled = false; b.textContent = '💳 Suscribirme con Mercado Pago'; }
+  },
+
+  /** ¿Ya se aprobó mi pago? (silent = sin avisos si todavía no) */
+  async verificar(silent) {
+    const p = this.pend; if (!p || !navigator.onLine || !Cloud.configured()) return false;
+    try {
+      const r = await Cloud.rpc('estado_intento', { p_intento: p.intento });
+      if (r && r.estado === 'aprobado' && r.codigo) {
+        this.pend = null; this.stopPoll();
+        const pro = await Plan.activate(r.codigo);
+        applyPlanUI(); openPro();
+        toast(`⭐ ¡Pago aprobado! Banda PRO activa hasta el ${fmtFecha(new Date(pro.vencimiento + 'T12:00:00').getTime())}`, 5000);
+        navigator.vibrate && navigator.vibrate([40, 40, 80]);
+        return true;
+      }
+      if (!silent) toast('⏳ Mercado Pago todavía no confirmó el pago. Puede tardar unos minutos.', 4500);
+    } catch (err) { if (!silent) toast('⚠️ ' + (err instanceof TypeError ? 'Sin conexión' : err.message), 4500); }
+    return false;
+  },
+
+  /** Consulta cada 4 s durante 10 min mientras haya un pago en curso */
+  poll() {
+    const p = this.pend;
+    if (!p) return;
+    if (Date.now() - p.at > 24 * 3600e3) { this.pend = null; return; }       // intentos de más de 1 día se olvidan
+    if (this.timer) return;
+    const hasta = Date.now() + 10 * 60e3;
+    this.timer = setInterval(async () => {
+      if (document.hidden) return;
+      if (Date.now() > hasta || !this.pend) { this.stopPoll(); return; }
+      await this.verificar(true);
+    }, 4000);
+    this.verificar(true);
+  },
+  stopPoll() { clearInterval(this.timer); this.timer = null; this.renderPend(); },
+  renderPend() {
+    const on = !!this.pend && !Plan.isPro();
+    $('#pagoPend').classList.toggle('hidden', !on);
+  },
+
+  /** Volvió de Mercado Pago con ?pago=ID en la dirección */
+  async alVolver(id, estado) {
+    history.replaceState(null, '', location.pathname);                       // limpia la dirección
+    if (estado === 'fallido') { toast('El pago no se completó. Podés intentarlo de nuevo.', 5000); openPro(); return; }
+    const p = this.pend;
+    if (p && p.intento === id) { openPro(); this.poll(); return; }           // es este celular: se activa solo
+    // Se abrió en otro navegador: muestra el código para cargarlo en la app
+    try {
+      const r = await Cloud.rpc('estado_intento', { p_intento: id });
+      openPro();
+      if (r && r.codigo) {
+        $('#proCode').value = r.codigo;
+        $('#proReason').classList.remove('hidden');
+        $('#proReason').innerHTML = `✅ ¡Pago aprobado! Tu código es <span class="pro-code">${esc(r.codigo)}</span>. Si pagaste desde la app instalada, volvé a abrirla: se activa sola. Si no, tocá <b>Activar código</b>.`;
+      } else {
+        this.pend = { intento: id, at: Date.now() }; this.poll();
+      }
+    } catch (e) { console.warn(e); }
+  },
+
+  async recuperar() {
+    const email = $('#recEmail').value.trim(), pago = $('#recPago').value.replace(/\D/g, '');
+    if (!email || !pago) { toast('Completá el mail y el número de operación'); return; }
+    try {
+      const r = await Cloud.rpc('recuperar_por_pago', { p_pago: pago, p_email: email });
+      if (!r || !r.codigo) { toast('No encontramos ese pago. Revisá los datos (o esperá unos minutos si recién pagaste).', 6000); return; }
+      await Plan.activate(r.codigo); this.pend = null; applyPlanUI(); openPro();
+      toast('⭐ ¡Código recuperado! Banda PRO activa', 4000);
+    } catch (err) { toast('⚠️ ' + (err instanceof TypeError ? 'Sin conexión' : err.message), 5000); }
+  }
+};
+
+$('#btnPagar').addEventListener('click', () => Pago.iniciar());
+$('#btnVerificar').addEventListener('click', () => Pago.verificar(false));
+$('#btnRecuperar').addEventListener('click', () => Pago.recuperar());
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Pago.pend) Pago.poll(); });
 $('#btnComprobante').addEventListener('click', () => {
-  const msg = '¡Hola! Pagué Banda PRO de i3dNut SALA. Te mando el comprobante. Nombre de la banda: ';
+  const msg = '¡Hola! Tengo una consulta sobre Banda PRO de i3dNut SALA.';
   window.open(`https://wa.me/${VENTAS.wa}?text=${encodeURIComponent(msg)}`, '_blank');
 });
 $('#btnActivar').addEventListener('click', async () => {
@@ -1846,6 +2051,221 @@ function NotesUI(audio, cfg) {
   };
 }
 
+/* =====================================================================
+   🕺 AVATARES ANIMADOS (Banda PRO) — 5 géneros argentinos
+   SVG originales i3dNut. Se mueven con el volumen real:
+   micrófono (vúmetro) al grabar/calibrar, o el audio del tema al reproducir.
+   ===================================================================== */
+const PIEL = '#e9b48a', TRAZO = '#111';
+const cara = (extra = '') => `
+  <rect x="91" y="104" width="18" height="24" fill="${PIEL}" stroke="${TRAZO}" stroke-width="3"/>
+  <ellipse cx="100" cy="80" rx="33" ry="37" fill="${PIEL}" stroke="${TRAZO}" stroke-width="3"/>
+  ${extra}
+  <ellipse class="av-mouth" cx="100" cy="101" rx="8" ry="3.5" fill="#5a1a1a"/>`;
+const ojos = `<circle cx="88" cy="80" r="4" fill="${TRAZO}"/><circle cx="112" cy="80" r="4" fill="${TRAZO}"/>
+  <path d="M80,69 L94,71 M106,71 L120,69" stroke="${TRAZO}" stroke-width="3.5" stroke-linecap="round"/>`;
+const torso = (fill) => `<path d="M44,224 C44,164 62,128 100,124 C138,128 156,164 156,224 Z" fill="${fill}" stroke="${TRAZO}" stroke-width="3"/>`;
+const mano = (x, y) => `<circle cx="${x}" cy="${y}" r="8.5" fill="${PIEL}" stroke="${TRAZO}" stroke-width="2.5"/>`;
+
+const AVATARS = {
+  rock: { nombre: 'Rock Nacional', emoji: '🎸', svg: `
+    <g class="av-body">${torso('#1d1d1f')}
+      <path d="M100,126 L86,168 L100,224 L114,168 Z" fill="#e8e8e8"/>
+      <path d="M100,126 L78,146 L90,180 L100,150 Z M100,126 L122,146 L110,180 L100,150 Z" fill="#3a3a3d" stroke="${TRAZO}" stroke-width="2"/>
+      <line x1="104" y1="186" x2="28" y2="140" stroke="#6b4423" stroke-width="9" stroke-linecap="round"/>
+      <rect x="18" y="128" width="16" height="12" rx="3" fill="#2b2b2b" transform="rotate(-31 26 134)"/>
+      <path d="M40,152 C48,150 52,146 56,150" stroke="#1d1d1f" stroke-width="15" fill="none" stroke-linecap="round"/>${mano(40, 146)}
+      <ellipse cx="102" cy="198" rx="25" ry="19" fill="#d62828" stroke="${TRAZO}" stroke-width="3"/>
+      <ellipse cx="124" cy="186" rx="16" ry="13" fill="#d62828" stroke="${TRAZO}" stroke-width="3"/>
+      <rect x="96" y="188" width="18" height="5" fill="#f2f2f2"/><circle cx="92" cy="203" r="3" fill="#f2f2f2"/>
+      <g class="av-arm" style="transform-origin:142px 150px">
+        <path d="M142,150 C152,172 134,190 112,194" stroke="#1d1d1f" stroke-width="16" fill="none" stroke-linecap="round"/>${mano(110, 194)}
+      </g></g>
+    <g class="av-head" style="transform-origin:100px 126px">${cara(`
+      <path d="M64,76 L58,46 L74,56 L78,32 L92,50 L100,26 L108,48 L122,32 L126,56 L142,46 L136,76 C126,58 74,58 64,76 Z" fill="#141414" stroke="${TRAZO}" stroke-width="2"/>
+      <rect x="74" y="71" width="23" height="14" rx="4" fill="#0d0d0d"/><rect x="103" y="71" width="23" height="14" rx="4" fill="#0d0d0d"/>
+      <rect x="96" y="75" width="8" height="3" fill="#0d0d0d"/><path d="M78,74 L86,74" stroke="#fff" stroke-width="2" opacity=".6"/>`)}</g>` },
+
+  metal: { nombre: 'Heavy Metal', emoji: '🤘', svg: `
+    <g class="av-body">${torso('#161616')}
+      <path d="M78,150 L100,138 L122,150 L112,176 L100,168 L88,176 Z" fill="#b8b8b8" stroke="${TRAZO}" stroke-width="2"/>
+      <path d="M52,224 L60,170 M148,224 L140,170" stroke="#2a2a2a" stroke-width="4"/>
+      <g class="av-arm" style="transform-origin:144px 146px">
+        <path d="M144,146 C160,128 166,104 164,84" stroke="#161616" stroke-width="16" fill="none" stroke-linecap="round"/>
+        ${mano(164, 80)}<path d="M158,72 L154,54 M170,72 L174,54" stroke="${TRAZO}" stroke-width="7" stroke-linecap="round"/>
+        <path d="M158,72 L154,54 M170,72 L174,54" stroke="${PIEL}" stroke-width="4" stroke-linecap="round"/>
+      </g>
+      <path d="M56,148 C46,170 54,190 70,196" stroke="#161616" stroke-width="16" fill="none" stroke-linecap="round"/>${mano(72, 196)}</g>
+    <g class="av-head" style="transform-origin:100px 126px">
+      <path class="av-hair" style="transform-origin:100px 60px" d="M64,60 C50,110 46,150 58,184 L86,170 C78,140 76,104 80,80 Z M136,60 C150,110 154,150 142,184 L114,170 C122,140 124,104 120,80 Z" fill="#2b1a10" stroke="${TRAZO}" stroke-width="2.5"/>
+      ${cara(`<path d="M64,80 C62,40 138,40 136,80 C128,60 72,60 64,80 Z" fill="#2b1a10" stroke="${TRAZO}" stroke-width="2.5"/>${ojos}
+      <path d="M84,90 L88,94 M116,90 L112,94" stroke="${TRAZO}" stroke-width="2"/>`)}</g>` },
+
+  folk: { nombre: 'Folklore', emoji: '🪕', svg: `
+    <g class="av-body">
+      <path d="M30,224 L50,150 C64,132 82,126 100,124 C118,126 136,132 150,150 L170,224 Z" fill="#a61b1b" stroke="${TRAZO}" stroke-width="3"/>
+      <path d="M40,190 L160,190 M36,204 L164,204" stroke="#111" stroke-width="5"/><path d="M38,197 L162,197" stroke="#f2e6c9" stroke-width="3"/>
+      <path d="M100,124 L88,140 L100,150 L112,140 Z" fill="#f2e6c9" stroke="${TRAZO}" stroke-width="2"/>
+      <rect x="64" y="176" width="72" height="48" rx="6" fill="#8a5a2b" stroke="${TRAZO}" stroke-width="3"/>
+      <ellipse cx="100" cy="176" rx="36" ry="9" fill="#f3e4c4" stroke="${TRAZO}" stroke-width="3"/>
+      <path d="M66,184 L82,220 L98,184 L114,220 L130,184" stroke="#f3e4c4" stroke-width="2.5" fill="none"/>
+      ${mano(58, 170)}
+      <g class="av-arm" style="transform-origin:146px 146px">
+        <path d="M146,146 C156,160 150,170 132,168" stroke="#a61b1b" stroke-width="15" fill="none" stroke-linecap="round"/>${mano(130, 166)}
+        <line x1="128" y1="166" x2="102" y2="158" stroke="#5a3a1a" stroke-width="5" stroke-linecap="round"/><circle cx="101" cy="158" r="5" fill="#d9c49a" stroke="${TRAZO}" stroke-width="2"/>
+      </g></g>
+    <g class="av-head" style="transform-origin:100px 126px">${cara(`${ojos}
+      <path d="M82,96 C90,92 110,92 118,96" stroke="#3a2412" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <ellipse cx="100" cy="52" rx="56" ry="10" fill="#2a1d12" stroke="${TRAZO}" stroke-width="3"/>
+      <path d="M72,52 C72,24 128,24 128,52 Z" fill="#2a1d12" stroke="${TRAZO}" stroke-width="3"/>
+      <rect x="73" y="42" width="54" height="6" fill="#a61b1b"/>`)}</g>` },
+
+  pop: { nombre: 'Pop / Indie', emoji: '🎤', svg: `
+    <g class="av-body">${torso('#7c5cff')}
+      <path d="M78,132 C84,150 116,150 122,132" stroke="${TRAZO}" stroke-width="3" fill="#6a4ae6"/>
+      <path d="M94,146 L92,168 M106,146 L108,168" stroke="#f2f2f2" stroke-width="3" stroke-linecap="round"/>
+      <rect x="34" y="178" width="132" height="40" rx="7" fill="#2d2d34" stroke="${TRAZO}" stroke-width="3"/>
+      <rect x="40" y="196" width="120" height="18" fill="#f4f4f4"/>
+      <path d="M52,196 V214 M64,196 V214 M76,196 V214 M88,196 V214 M100,196 V214 M112,196 V214 M124,196 V214 M136,196 V214 M148,196 V214" stroke="#999" stroke-width="1.5"/>
+      <path d="M49,196 v11 M61,196 v11 M85,196 v11 M97,196 v11 M109,196 v11 M133,196 v11 M145,196 v11" stroke="#111" stroke-width="6"/>
+      <circle cx="50" cy="186" r="3.5" fill="#00f5d4"/><circle cx="62" cy="186" r="3.5" fill="#ff4d8d"/><circle cx="74" cy="186" r="3.5" fill="#ffd400"/>
+      <g class="av-arm" style="transform-origin:100px 170px">${mano(72, 198)}${mano(126, 198)}</g></g>
+    <g class="av-head" style="transform-origin:100px 126px">${cara(`
+      <path d="M64,82 C56,36 144,36 136,82 C130,62 116,54 100,56 C84,54 70,62 64,82 Z" fill="#f0a35e" stroke="${TRAZO}" stroke-width="2.5"/>
+      ${ojos}
+      <path d="M62,80 C58,30 142,30 138,80" stroke="#ff4d8d" stroke-width="7" fill="none"/>
+      <rect x="54" y="70" width="16" height="28" rx="7" fill="#ff4d8d" stroke="${TRAZO}" stroke-width="3"/>
+      <rect x="130" y="70" width="16" height="28" rx="7" fill="#ff4d8d" stroke="${TRAZO}" stroke-width="3"/>`)}</g>` },
+
+  cumbia: { nombre: 'Cumbia', emoji: '🎹', svg: `
+    <g class="av-body">${torso('#0fa37f')}
+      <circle cx="66" cy="176" r="7" fill="#ffd400"/><circle cx="134" cy="170" r="7" fill="#ff4d8d"/><circle cx="80" cy="206" r="6" fill="#ff4d8d"/>
+      <circle cx="124" cy="210" r="7" fill="#ffd400"/><circle cx="58" cy="206" r="4" fill="#fff"/><circle cx="142" cy="196" r="4" fill="#fff"/>
+      <path d="M100,124 L86,146 L100,156 L114,146 Z" fill="${PIEL}" stroke="${TRAZO}" stroke-width="2"/>
+      <g transform="rotate(-18 100 186)">
+        <rect x="40" y="172" width="104" height="28" rx="6" fill="#111" stroke="${TRAZO}" stroke-width="3"/>
+        <rect x="70" y="176" width="70" height="20" fill="#f4f4f4"/>
+        <path d="M80,176 V196 M90,176 V196 M100,176 V196 M110,176 V196 M120,176 V196 M130,176 V196" stroke="#999" stroke-width="1.5"/>
+        <path d="M77,176 v11 M87,176 v11 M107,176 v11 M117,176 v11 M127,176 v11" stroke="#111" stroke-width="5"/>
+        <rect x="18" y="178" width="26" height="12" rx="4" fill="#ff4d8d" stroke="${TRAZO}" stroke-width="2.5"/>
+      </g>
+      ${mano(36, 196)}
+      <g class="av-arm" style="transform-origin:146px 150px">
+        <path d="M146,150 C152,166 140,178 122,176" stroke="#0fa37f" stroke-width="15" fill="none" stroke-linecap="round"/>${mano(118, 176)}
+      </g></g>
+    <g class="av-head" style="transform-origin:100px 126px">${cara(`${ojos}
+      <path d="M84,93 C92,88 108,88 116,93 C110,98 90,98 84,93 Z" fill="#2a1a10"/>
+      <path d="M64,66 C64,36 136,36 136,66 Z" fill="#ffd400" stroke="${TRAZO}" stroke-width="3"/>
+      <path d="M100,66 L156,66 C154,74 120,76 100,72 Z" fill="#ffd400" stroke="${TRAZO}" stroke-width="3"/>`)}</g>` }
+};
+
+function avatarSVG(id) {
+  const a = AVATARS[id] || AVATARS.rock;
+  return `<svg viewBox="0 0 200 224" class="av av-${id in AVATARS ? id : 'rock'}" aria-hidden="true">
+    <circle class="av-glow" cx="100" cy="128" r="92"/>${a.svg}</svg>`;
+}
+
+const Avatar = {
+  id: (() => { try { return localStorage.getItem('i3dnut-avatar') || 'rock'; } catch (e) { return 'rock'; } })(),
+  lv: 0, phase: 0, last: 0, raf: 0, audio: null, env: new WeakMap(),
+
+  setId(id) { this.id = AVATARS[id] ? id : 'rock'; try { localStorage.setItem('i3dnut-avatar', this.id); } catch (e) {} this.render(); },
+
+  /** Dibuja el avatar o el candado (Gratis) en el lugar que corresponde */
+  render() {
+    const stage = $('#avatarStage'), locked = $('#avatarLocked');
+    const pro = Plan.isPro();
+    const view = ['ready', 'recording', 'detail'].find(v => !$(VIEWS[v]).classList.contains('hidden'));
+    stage.classList.toggle('hidden', !pro || !view);
+    locked.classList.toggle('hidden', pro || view !== 'ready');
+    if (view === 'ready') { $('#slotAvatarReady').append(stage, locked); stage.classList.remove('float'); }
+    if (view === 'recording') { $('#slotAvatarRec').append(stage); stage.classList.remove('float'); }
+    if (view === 'detail') { document.body.append(stage); stage.classList.add('float'); }
+    if (pro && $('#avatarSvg').dataset.id !== this.id) {
+      $('#avatarSvg').innerHTML = avatarSVG(this.id); $('#avatarSvg').dataset.id = this.id;
+      $('#avatarName').textContent = `${AVATARS[this.id].emoji} ${AVATARS[this.id].nombre}`;
+    }
+    if (pro && view) this.start(); else this.stop();
+  },
+
+  start() { if (!this.raf) { this.last = performance.now(); this.raf = requestAnimationFrame(t => this.loop(t)); } },
+  stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; },
+
+  /** Nivel 0..1: audio que se está reproduciendo, o el micrófono */
+  target() {
+    const a = this.audio;
+    if (a && !a.paused) {
+      const e = this.env.get(a);
+      if (e) { const i = Math.floor(a.currentTime / e.step); return e.v[Math.min(i, e.v.length - 1)] || 0; }
+      return 0.45 + 0.25 * Math.sin(performance.now() / 160);       // mientras calcula el volumen del tema
+    }
+    if (AudioEngine.analyser) return Math.min(1, Math.max(0, (measureDb() + 50) / 42));
+    return 0;
+  },
+
+  loop(t) {
+    const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t;
+    const tg = this.target();
+    this.lv += (tg - this.lv) * (tg > this.lv ? 0.35 : 0.06);       // sube rápido, baja suave
+    const lv = this.lv;
+    this.phase += dt * (1.1 + lv * 4.2) * Math.PI * 2;                // más volumen = más rápido
+    const b = Math.sin(this.phase) * (0.12 + lv * 0.88);
+    const s = Math.sin(this.phase * 2) * lv;
+    const j = (Math.random() - 0.5) * lv * lv * 3;                    // vibra cuando suena muy fuerte
+    const st = $('#avatarStage').style;
+    st.setProperty('--lv', lv.toFixed(3)); st.setProperty('--b', b.toFixed(3));
+    st.setProperty('--s', s.toFixed(3)); st.setProperty('--j', j.toFixed(2));
+    this.raf = requestAnimationFrame(tt => this.loop(tt));
+  },
+
+  /** Al reproducir un tema guardado: calcula su "curva de volumen" para bailar en sincro */
+  async follow(audio, blob) {
+    this.audio = audio;
+    if (this.env.has(audio) || !blob || blob.size > 25 * 1048576) return;
+    this.env.set(audio, null);                                         // evita calcularlo dos veces
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      const ctx = decodeCtx || (decodeCtx = new AC());
+      const ab = await blob.arrayBuffer();
+      const buf = await new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej));
+      const d = buf.getChannelData(0), step = 0.05, hop = Math.floor(buf.sampleRate * step);
+      const n = Math.ceil(d.length / hop), v = new Float32Array(n);
+      let max = 1e-6;
+      for (let i = 0; i < n; i++) {
+        let sum = 0, c = 0;
+        for (let k = i * hop, e = Math.min(d.length, k + hop); k < e; k += 4) { sum += d[k] * d[k]; c++; }
+        v[i] = Math.sqrt(sum / Math.max(1, c)); if (v[i] > max) max = v[i];
+      }
+      for (let i = 0; i < n; i++) v[i] = Math.min(1, Math.max(0, (20 * Math.log10(v[i] / max + 1e-9) + 30) / 30));
+      this.env.set(audio, { step, v });
+    } catch (e) { console.warn('Avatar: no se pudo analizar el tema', e); }
+  }
+};
+
+/** Elegir avatar */
+function openAvatarSheet() {
+  $('#avatarGrid').innerHTML = Object.entries(AVATARS).map(([id, a]) =>
+    `<button type="button" class="av-opt${id === Avatar.id ? ' on' : ''}" data-id="${id}">${avatarSVG(id)}<span>${a.emoji} ${a.nombre}</span></button>`).join('');
+  $('#avatarSheet').classList.remove('hidden');
+}
+$('#avatarPick').addEventListener('click', () => { if (Plan.isPro()) openAvatarSheet(); });
+$('#avatarGrid').addEventListener('click', (e) => {
+  const b = e.target.closest('.av-opt'); if (!b) return;
+  Avatar.setId(b.dataset.id); $('#avatarSheet').classList.add('hidden');
+  toast(`${AVATARS[Avatar.id].emoji} ${AVATARS[Avatar.id].nombre}`, 1400);
+});
+$('#avatarClose').addEventListener('click', () => $('#avatarSheet').classList.add('hidden'));
+$('#avatarSheet').addEventListener('click', (e) => { if (e.target.id === 'avatarSheet') $('#avatarSheet').classList.add('hidden'); });
+$('#avatarLocked').innerHTML = `<div class="av-minis">${Object.keys(AVATARS).map(id => `<div class="av-mini">${avatarSVG(id)}</div>`).join('')}</div>
+  <div class="av-lock-txt">🔒 <b>Avatares animados</b> que bailan con tu banda · <b>Banda PRO</b></div>`;
+$('#avatarLocked').addEventListener('click', () => openPro('🕺 Los avatares animados (Rock, Metal, Folklore, Pop/Indie y Cumbia) son de Banda PRO.'));
+// Al reproducir un tema guardado, el avatar baila con ESE audio
+$('#segList').addEventListener('play', (e) => {
+  const it = [...Detail.items.values()].find(x => x.audio === e.target);
+  if (it) Avatar.follow(e.target, it.blob);
+}, true);
+document.addEventListener('visibilitychange', () => { if (document.hidden) Avatar.stop(); else Avatar.render(); });
+
 $('#btnDeleteSession').addEventListener('click', async () => {
   const s = Detail.session; if (!s) return;
   if (!confirm(`¿Borrar el ensayo "${s.name}" completo? No se puede deshacer.`)) return;
@@ -1875,7 +2295,10 @@ $('#btnDeleteSession').addEventListener('click', async () => {
   await Plan.load();
   applyPlanUI();
   Plan.revalidate();                        // si hay internet, confirma que el código siga vigente
-  const sharedId = new URLSearchParams(location.search).get('ensayo');
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('pago')) setTimeout(() => Pago.alVolver(qs.get('pago'), qs.get('estado')), 300);
+  else if (Pago.pend) Pago.poll();
+  const sharedId = qs.get('ensayo');
   if (sharedId) {
     openShared(sharedId);                    // alguien abrió un link de la banda
   } else {
