@@ -244,6 +244,28 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
 .recuperar[open] { display: flex; flex-direction: column; gap: 8px; }
 .pro-code { font-family: ui-monospace, monospace; font-weight: 900; letter-spacing: .06em; -webkit-user-select: all; user-select: all; }
 
+/* ---------- Panel de administrador (v7) ---------- */
+.adm-btn { background: color-mix(in srgb, var(--text) 12%, transparent); color: var(--text); }
+.adm-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.adm-stat { background: color-mix(in srgb, var(--text) 6%, transparent); border-radius: 14px; padding: 10px; text-align: center; }
+.adm-stat b { display: block; font-size: 1.5rem; color: var(--secondary); }
+.adm-stat span { font-size: .72rem; color: var(--muted); }
+.adm-box { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; background: color-mix(in srgb, var(--secondary) 10%, transparent); }
+.adm-dur { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.adm-dur button { height: 44px; border-radius: 12px; font-weight: 800; font-size: .8rem; background: color-mix(in srgb, var(--text) 8%, transparent); border: 2px solid transparent; }
+.adm-dur button.on { border-color: var(--secondary); }
+.adm-nuevo { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: var(--bg); text-align: center; }
+.adm-code { font-size: 1.45rem; color: var(--secondary); }
+.adm-head { display: flex; justify-content: space-between; align-items: center; }
+.adm-lista { display: flex; flex-direction: column; gap: 8px; }
+.adm-item { padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); display: flex; flex-direction: column; gap: 4px; }
+.adm-item.off { opacity: .5; }
+.adm-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.adm-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-tag { font-size: .72rem; font-weight: 800; white-space: nowrap; }
+.adm-acts { display: grid; grid-template-columns: 1fr 1.2fr 1.2fr; gap: 6px; margin-top: 4px; }
+.adm-acts button { height: 40px; border-radius: 10px; font-weight: 800; font-size: .8rem; background: color-mix(in srgb, var(--text) 10%, transparent); }
+
 /* ---------- Banda PRO ---------- */
 .pro-btn { color: var(--secondary); border: 2px solid color-mix(in srgb, var(--secondary) 55%, transparent); font-size: .95rem; white-space: nowrap; }
 .pro-btn.on { background: var(--secondary); color: var(--on-secondary); border-color: var(--secondary); }
@@ -454,12 +476,37 @@ footer b { color: var(--primary); }
   </div>
 </div>
 
+<!-- 🛠 Panel de administrador (solo con tu código admin) -->
+<div id="adminSheet" class="sheet hidden" role="dialog" aria-modal="true">
+  <div class="sheet-card">
+    <div class="sheet-head"><h2>🛠 Administrador</h2><button id="adminClose" class="sheet-close" aria-label="Cerrar">✕</button></div>
+    <div id="admStats" class="adm-stats"></div>
+    <div class="adm-box">
+      <div class="label">🎁 Regalar un código de cortesía</div>
+      <input id="admNombre" class="name-input" type="text" maxlength="60" placeholder="Nombre de la banda o persona">
+      <div id="admDur" class="adm-dur">
+        <button type="button" data-m="1" class="on">1 mes</button><button type="button" data-m="3">3 meses</button>
+        <button type="button" data-m="12">1 año</button><button type="button" data-m="">Sin vencer</button>
+      </div>
+      <button id="admCrear" class="wide-btn act-btn">Crear código</button>
+      <div id="admNuevo" class="adm-nuevo hidden">
+        <div id="admCode" class="adm-code pro-code"></div>
+        <div id="admCodeInfo" class="meta"></div>
+        <div class="cloud-actions"><button id="admCopiar">📋 Copiar</button><button id="admWa" class="wa">🟢 Mandar por WhatsApp</button></div>
+      </div>
+    </div>
+    <div class="adm-head"><div class="label">Todos los códigos</div><button id="admRecargar" class="link-btn">↻ Actualizar</button></div>
+    <div id="admLista" class="adm-lista"></div>
+  </div>
+</div>
+
 <!-- ⭐ Hoja Banda PRO -->
 <div id="proSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="proTitle">
   <div class="sheet-card">
     <div class="sheet-head"><h2 id="proTitle">⭐ Banda PRO</h2><button id="proClose" class="sheet-close" aria-label="Cerrar">✕</button></div>
     <div id="proReason" class="pro-reason hidden"></div>
     <div id="proStatus" class="pro-status hidden"></div>
+    <button id="btnAdmin" class="wide-btn adm-btn hidden">🛠 Panel de administrador</button>
     <ul class="pro-list">
       <li>🎨 Skins <b>Consola Vintage 70s</b> y <b>Pedalera Neón</b></li>
       <li>♾️ Links de la nube <b>sin vencimiento</b> <span class="meta">(Gratis: 7 días)</span></li>
@@ -492,7 +539,7 @@ footer b { color: var(--primary); }
   </div>
 </div>
 
-<footer>Desarrollado por <b>i3dNut®</b> · <span style="opacity:.6">v6</span></footer>
+<footer>Desarrollado por <b>i3dNut®</b> · <span style="opacity:.6">v7</span></footer>
 <div id="toast" class="toast"></div>
 <div id="overlay" class="overlay hidden"><span id="overlayText">Guardando…</span></div>
 
@@ -1781,7 +1828,7 @@ const Plan = {
       if (r && r.error === 'limite') throw new Error(MSG_LIMITE);
       throw new Error('Código inválido o vencido. Revisalo o escribinos.');
     }
-    this.pro = { codigo: r.codigo, banda: r.banda, vencimiento: r.vencimiento, disp: r.dispositivos };
+    this.pro = { codigo: r.codigo, banda: r.banda, vencimiento: r.vencimiento, disp: r.dispositivos, admin: !!r.admin };
     this.save();
     return this.pro;
   },
@@ -1800,7 +1847,7 @@ const Plan = {
         toast(r && r.error === 'limite' ? '⭐ ' + MSG_LIMITE : '⭐ Tu código PRO venció o fue desactivado', 5000);
         return;
       }
-      this.pro = { codigo: r.codigo, banda: r.banda, vencimiento: r.vencimiento, disp: r.dispositivos }; this.save(); applyPlanUI();
+      this.pro = { codigo: r.codigo, banda: r.banda, vencimiento: r.vencimiento, disp: r.dispositivos, admin: !!r.admin }; this.save(); applyPlanUI();
     } catch (e) { /* sin señal o error: se mantiene lo guardado */ }
   }
 };
@@ -1823,7 +1870,8 @@ function openPro(reason) {
   if (pro) $('#proStatus').innerHTML = `✅ Banda PRO activa: <b>${esc(Plan.pro.banda)}</b>` +
     (Plan.pro.vencimiento ? `<br><span class="meta">Vence el ${fmtFecha(new Date(Plan.pro.vencimiento + 'T12:00:00').getTime())}</span>` : '<br><span class="meta">Sin vencimiento</span>') +
     `<br><span class="meta">Tu código:</span> <span class="pro-code">${esc(Plan.pro.codigo)}</span>` +
-    `<br><span class="meta">${Plan.pro.disp >= 2 ? '📱📱 Ya está en 2 celulares (máximo)' : '📱 Lo podés cargar en 1 celular más'}</span>`;
+    `<br><span class="meta">${Plan.pro.admin ? '🛠 Código de administrador · celulares ilimitados' : Plan.pro.disp >= 2 ? '📱📱 Ya está en 2 celulares (máximo)' : '📱 Lo podés cargar en 1 celular más'}</span>`;
+  $('#btnAdmin').classList.toggle('hidden', !(pro && Plan.pro.admin));
   Pago.renderPend();
   $('#proBuy').classList.toggle('hidden', pro);
   $('#proPrice').classList.toggle('hidden', !VENTAS.precio);
@@ -2265,6 +2313,130 @@ $('#segList').addEventListener('play', (e) => {
   if (it) Avatar.follow(e.target, it.blob);
 }, true);
 document.addEventListener('visibilitychange', () => { if (document.hidden) Avatar.stop(); else Avatar.render(); });
+
+/* =====================================================================
+   🛠 PANEL DE ADMINISTRADOR — solo con tu código "admin"
+   Crear códigos de cortesía, ver ventas, liberar celulares y desactivar,
+   todo desde la app, sin entrar a Supabase.
+   ===================================================================== */
+async function copiarTexto(t) {
+  try { await navigator.clipboard.writeText(t); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy'); ta.remove();
+  }
+  toast('📋 Copiado', 1300);
+}
+
+const Admin = {
+  dur: '1', ultimo: null, lista: [],
+  args() { return { p_admin: Plan.pro.codigo, p_device: DEVICE_ID }; },
+
+  abrir() {
+    if (!Plan.isPro() || !Plan.pro.admin) return;
+    closePro();
+    $('#admNuevo').classList.add('hidden'); $('#admNombre').value = '';
+    $('#adminSheet').classList.remove('hidden');
+    this.cargar();
+  },
+  cerrar() { $('#adminSheet').classList.add('hidden'); },
+
+  async cargar() {
+    const box = $('#admLista');
+    if (!navigator.onLine) { box.innerHTML = '<div class="empty">Necesitás internet para ver los códigos.</div>'; return; }
+    box.innerHTML = '<div class="empty">Cargando…</div>';
+    try {
+      const r = await Cloud.rpc('admin_listar', this.args());
+      if (!r || !r.ok) { box.innerHTML = '<div class="empty">⚠️ Este celular no está autorizado como administrador.</div>'; return; }
+      $('#admStats').innerHTML = `
+        <div class="adm-stat"><b>${r.ventas_mes}</b><span>ventas este mes</span></div>
+        <div class="adm-stat"><b>${r.ventas_total}</b><span>ventas en total</span></div>
+        <div class="adm-stat"><b>${r.activos}</b><span>códigos vigentes</span></div>`;
+      this.lista = r.codigos || [];
+      this.render();
+    } catch (err) { box.innerHTML = `<div class="empty">⚠️ ${esc(err instanceof TypeError ? 'Sin conexión' : err.message)}</div>`; }
+  },
+
+  render() {
+    const hoy = new Date().toISOString().slice(0, 10);
+    const tag = { mercadopago: '💳 Venta', cortesia: '🎁 Cortesía', admin: '🛠 Admin', manual: '✍️ Manual' };
+    $('#admLista').innerHTML = this.lista.map((c, i) => {
+      const vencido = c.vencimiento && c.vencimiento < hoy;
+      const estado = !c.activo ? '⛔ Desactivado' : vencido ? '⌛ Vencido' : '✅ Activo';
+      const vence = c.vencimiento ? `Vence ${fmtFecha(new Date(c.vencimiento + 'T12:00:00').getTime())}` : 'Sin vencimiento';
+      const cel = c.origen === 'admin' ? '📱 ilimitados' : `📱 ${c.celulares}/2`;
+      return `<div class="adm-item${!c.activo || vencido ? ' off' : ''}">
+        <div class="adm-top"><b>${esc(c.banda)}</b><span class="adm-tag">${tag[c.origen] || c.origen}</span></div>
+        <div class="pro-code">${esc(c.codigo)}</div>
+        <div class="meta">${vence} · ${cel} · ${estado}</div>
+        ${c.origen === 'admin' ? '' : `<div class="adm-acts">
+          <button data-i="${i}" data-act="copiar">📋 Copiar</button>
+          <button data-i="${i}" data-act="liberar">Liberar 📱</button>
+          <button data-i="${i}" data-act="toggle">${c.activo ? 'Desactivar' : 'Reactivar'}</button></div>`}
+      </div>`;
+    }).join('') || '<div class="empty">Todavía no hay códigos.</div>';
+  },
+
+  async crear() {
+    const nombre = $('#admNombre').value.trim();
+    if (!nombre) { toast('Escribí el nombre de la banda o persona'); $('#admNombre').focus(); return; }
+    if (!navigator.onLine) { toast('Necesitás internet para crear códigos'); return; }
+    const b = $('#admCrear'); b.disabled = true; b.textContent = 'Creando…';
+    try {
+      const r = await Cloud.rpc('admin_crear_codigo', { ...this.args(), p_banda: nombre, p_meses: this.dur ? +this.dur : null });
+      if (!r || !r.ok) throw new Error(r && r.error === 'no_admin' ? 'Este celular no está autorizado' : 'No se pudo crear el código');
+      this.ultimo = r;
+      $('#admCode').textContent = r.codigo;
+      $('#admCodeInfo').textContent = `${r.banda} · ${r.vencimiento ? 'vence el ' + fmtFecha(new Date(r.vencimiento + 'T12:00:00').getTime()) : 'sin vencimiento'} · 2 celulares`;
+      $('#admNuevo').classList.remove('hidden');
+      $('#admNombre').value = '';
+      navigator.vibrate && navigator.vibrate([40, 40, 40]);
+      this.cargar();
+    } catch (err) { toast('⚠️ ' + (err instanceof TypeError ? 'Sin conexión' : err.message), 4500); }
+    finally { b.disabled = false; b.textContent = 'Crear código'; }
+  },
+
+  mensaje(c) {
+    const app = location.origin + location.pathname;
+    return `¡Hola! 🎸 Te regalo *Banda PRO* de i3dNut SALA.\n\n` +
+      `Tu código: *${c.codigo}*\n` +
+      (c.vencimiento ? `Válido hasta el ${fmtFecha(new Date(c.vencimiento + 'T12:00:00').getTime())}\n` : 'Sin vencimiento\n') +
+      `\n1️⃣ Abrí ${app}\n2️⃣ Tocá ⭐ PRO\n3️⃣ Pegá el código y tocá "Activar código"\n\nFunciona en 2 celulares. ¡A ensayar! 🔥`;
+  },
+
+  async accion(act, i) {
+    const c = this.lista[i]; if (!c) return;
+    if (act === 'copiar') return copiarTexto(c.codigo);
+    try {
+      if (act === 'liberar') {
+        if (!confirm(`¿Liberar los celulares de "${c.banda}"? Lo van a poder cargar de nuevo en 2 celulares.`)) return;
+        await Cloud.rpc('admin_liberar', { ...this.args(), p_codigo: c.codigo });
+        toast('📱 Celulares liberados', 1800);
+      } else if (act === 'toggle') {
+        if (c.activo && !confirm(`¿Desactivar el código de "${c.banda}"? Pierde Banda PRO la próxima vez que abra la app.`)) return;
+        await Cloud.rpc('admin_activo', { ...this.args(), p_codigo: c.codigo, p_activo: !c.activo });
+        toast(c.activo ? '⛔ Código desactivado' : '✅ Código reactivado', 1800);
+      }
+      this.cargar();
+    } catch (err) { toast('⚠️ ' + (err instanceof TypeError ? 'Sin conexión' : err.message), 4500); }
+  }
+};
+
+$('#btnAdmin').addEventListener('click', () => Admin.abrir());
+$('#adminClose').addEventListener('click', () => Admin.cerrar());
+$('#adminSheet').addEventListener('click', (e) => { if (e.target.id === 'adminSheet') Admin.cerrar(); });
+$('#admRecargar').addEventListener('click', () => Admin.cargar());
+$('#admCrear').addEventListener('click', () => Admin.crear());
+$('#admDur').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  Admin.dur = b.dataset.m;
+  $('#admDur').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+});
+$('#admCopiar').addEventListener('click', () => Admin.ultimo && copiarTexto(Admin.ultimo.codigo));
+$('#admWa').addEventListener('click', () => Admin.ultimo && window.open('https://wa.me/?text=' + encodeURIComponent(Admin.mensaje(Admin.ultimo)), '_blank'));
+$('#admLista').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]'); if (b) Admin.accion(b.dataset.act, +b.dataset.i);
+});
 
 $('#btnDeleteSession').addEventListener('click', async () => {
   const s = Detail.session; if (!s) return;
