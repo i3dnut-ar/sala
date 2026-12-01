@@ -8,7 +8,7 @@
      guardada, así la app abre igual 100% offline.
    Para publicar una versión nueva, cambiá el número de CACHE.
    ========================================================= */
-const CACHE = 'i3dnut-sala-v6-1';
+const CACHE = 'i3dnut-sala-v6-2';
 const ASSETS = [
   './',
   './index.html',
@@ -55,7 +55,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   // 2) config.js / ventas.js → red primero, caché si no hay señal
-  const editable = ['/config.js', '/ventas.js'].find((f) => url.pathname.endsWith(f));
+  const editable = ['/config.js', '/ventas.js', '/manifest.webmanifest'].find((f) => url.pathname.endsWith(f));
   if (editable) {
     const key = '.' + editable;
     event.respondWith(
