@@ -8,7 +8,7 @@
      guardada, así la app abre igual 100% offline.
    Para publicar una versión nueva, cambiá el número de CACHE.
    ========================================================= */
-const CACHE = 'i3dnut-sala-v6';
+const CACHE = 'i3dnut-sala-v6-1';
 const ASSETS = [
   './',
   './index.html',
