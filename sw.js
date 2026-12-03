@@ -8,7 +8,7 @@
      guardada, así la app abre igual 100% offline.
    Para publicar una versión nueva, cambiá el número de CACHE.
    ========================================================= */
-const CACHE = 'i3dnut-sala-v7';
+const CACHE = 'i3dnut-sala-v7-2';
 const ASSETS = [
   './',
   './index.html',
@@ -18,12 +18,13 @@ const ASSETS = [
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png',
-  './logo-sala.png'
+  './logo-sala.png',
+  './privacidad.html'
 ];
 
 // Instalación: descarga TODOS los archivos frescos (sin la caché vieja del navegador)
 // (config.js y ventas.js son opcionales: si falta alguno, la app igual queda instalada offline)
-const OPCIONALES = ['./config.js', './ventas.js'];
+const OPCIONALES = ['./config.js', './ventas.js', './privacidad.html'];
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)

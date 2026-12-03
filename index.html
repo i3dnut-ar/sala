@@ -3,6 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+
+<!-- Google tag (gtag.js) · Google Analytics 4 · i3dNut SALA -->
+<!-- Se envía la dirección SIN parámetros (?ensayo=ID, datos de pago) para no mandar a Google links privados. -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-W3HBDL3RRN"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-W3HBDL3RRN', {
+    page_location: location.origin + location.pathname,
+    page_title: 'i3dNut SALA'
+  });
+</script>
 <meta name="theme-color" content="#050505">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -539,7 +552,7 @@ footer b { color: var(--primary); }
   </div>
 </div>
 
-<footer>Desarrollado por <b>i3dNut®</b> · <span style="opacity:.6">v7</span></footer>
+<footer>Desarrollado por <b>i3dNut®</b> · <span style="opacity:.6">v7.2</span><br><a href="privacidad.html" style="color:inherit;text-decoration:underline;display:inline-block;margin-top:8px;padding:4px">Política de privacidad</a></footer>
 <div id="toast" class="toast"></div>
 <div id="overlay" class="overlay hidden"><span id="overlayText">Guardando…</span></div>
 
