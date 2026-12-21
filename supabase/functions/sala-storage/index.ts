@@ -1,64 +1,132 @@
-// i3dNut SALA — Edge Function scaffold (v0.1)
-// PREPARACIÓN SOLAMENTE. No desplegar todavía.
-// Las operaciones quedan bloqueadas hasta conectar la validación server-side
-// con las funciones/tablas reales de planes y ensayos de producción.
-
+// i3dNut SALA — autorización de Storage privado.
+// Desplegar únicamente en un proyecto Supabase de prueba después de revisar secrets.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+const BUCKET = "ensayos-privado";
+const MAX_BYTES = 50 * 1024 * 1024;
+const MAX_FILES = 60;
+const TTL = 600;
+const ORIGINS = new Set(["https://i3dnut-ar.github.io", "https://i3dnut.netlify.app"]);
+const cors = (origin: string | null) => ({
+  "Access-Control-Allow-Origin": origin && ORIGINS.has(origin) ? origin : "https://i3dnut-ar.github.io",
+  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-
-const json = (status: number, body: Record<string, unknown>) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+  "Vary": "Origin",
+});
+const reply = (status: number, body: Record<string, unknown>, origin: string | null) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors(origin), "Content-Type":"application/json", "Cache-Control":"no-store" } });
+const fail = (status: number, error: string, origin: string | null) => reply(status,{error},origin);
+const validId = (s: unknown): s is string => typeof s==="string" && /^[A-Za-z0-9]{16}$/.test(s);
+const validPath = (s: unknown, id: string) => typeof s==="string" && s.startsWith(id+"/") && !s.includes("..") && /^[A-Za-z0-9]{16}\/[0-9]{2,3}-[a-z0-9-]{1,40}\.(m4a|ogg|webm|wav)$/.test(s);
+const allowedMime = new Set(["audio/mp4","audio/x-m4a","audio/aac","audio/webm","audio/ogg","audio/wav","audio/mpeg"]);
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
+  const origin = req.headers.get("origin");
+  if (req.method==="OPTIONS") return new Response("ok",{headers:cors(origin)});
+  if (req.method!=="POST") return fail(405,"method_not_allowed",origin);
+  if (origin && !ORIGINS.has(origin)) return fail(403,"origin_not_allowed",origin);
 
-  const url = Deno.env.get("SUPABASE_URL");
-  const serviceRole = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !serviceRole) {
-    return json(500, { error: "server_configuration_missing" });
-  }
+  const url=Deno.env.get("SUPABASE_URL"), key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if(!url||!key) return fail(500,"server_configuration_missing",origin);
+  const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+  let body: Record<string,unknown>;
+  try { body=await req.json(); } catch { return fail(400,"invalid_json",origin); }
 
-  // El cliente privilegiado vive exclusivamente en el servidor.
-  const admin = createClient(url, serviceRole, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
-  let body: Record<string, unknown>;
   try {
-    body = await req.json();
-  } catch {
-    return json(400, { error: "invalid_json" });
-  }
+    if(body.action==="prepare") {
+      const id=body.ensayoId, files=body.files, metadata=body.metadata;
+      if(!validId(id)||!Array.isArray(files)||files.length<1||files.length>MAX_FILES||
+         !metadata||typeof metadata!=="object"||Array.isArray(metadata)) return fail(400,"invalid_request",origin);
+      if(typeof (metadata as any).nombre!=="string" || !(metadata as any).nombre.trim() ||
+         !Array.isArray((metadata as any).temas) || (metadata as any).temas.length!==files.length)
+        return fail(400,"invalid_metadata",origin);
 
-  const action = body.action;
-  if (!["prepare", "finalize", "access"].includes(String(action))) {
-    return json(400, { error: "unsupported_action" });
-  }
+      let total=0;
+      for(const f of files as any[]) {
+        if(!f||!validPath(f.path,id)||!allowedMime.has(f.contentType)||!Number.isInteger(f.size)||f.size<1||f.size>MAX_BYTES)
+          return fail(400,"invalid_file",origin);
+        total+=f.size;
+      }
+      if(total>MAX_FILES*MAX_BYTES) return fail(413,"payload_too_large",origin);
 
-  // IMPORTANTE:
-  // No emitir signed upload URLs ni signed read URLs todavía.
-  // Primero hay que integrar y probar:
-  // 1) validación de código/plan en servidor (no confiar en localStorage);
-  // 2) validación de propiedad y estado del ensayo;
-  // 3) límites por archivo y por sesión;
-  // 4) persistencia y comprobación de expected_files;
-  // 5) finalize idempotente antes de publicar el ensayo.
-  //
-  // El bucket privado y la tabla aislada ya tienen su estructura base.
-  // Este guard evita que un despliegue accidental habilite acceso incompleto.
-  void admin;
-  return json(501, {
-    error: "not_implemented",
-    message: "La autorización server-side debe integrarse antes de habilitar Storage privado.",
-    action,
-  });
+      const code=typeof body.codigo_pro==="string" ? body.codigo_pro.trim().toUpperCase() : "";
+      const device=typeof body.device_id==="string" ? body.device_id : "";
+      let plan="free";
+      if(code) {
+        if(!/^cel-[A-Za-z0-9]{20}$/.test(device)) return fail(403,"plan_not_valid",origin);
+        const {data,error}=await db.rpc("activar_codigo",{p_codigo:code,p_device:device});
+        if(error||!data?.ok) return fail(403,"plan_not_valid",origin);
+        plan="pro";
+      }
+      const expected=(files as any[]).map(f=>({path:f.path,contentType:f.contentType,size:f.size}));
+      const {data:session,error:sessionError}=await db.from("sala_upload_sessions").insert({
+        ensayo_id:id,expected_files:expected,metadata,plan_snapshot:plan
+      }).select("id").single();
+      if(sessionError||!session) return fail(500,"session_create_failed",origin);
+
+      const uploads=[];
+      for(const f of expected) {
+        const {data,error}=await db.storage.from(BUCKET).createSignedUploadUrl(f.path);
+        if(error||!data?.token) {
+          await db.from("sala_upload_sessions").update({status:"failed"}).eq("id",session.id);
+          return fail(500,"upload_authorization_failed",origin);
+        }
+        uploads.push({path:f.path,token:data.token});
+      }
+      await db.from("sala_upload_sessions").update({status:"uploading"}).eq("id",session.id);
+      return reply(200,{sessionId:session.id,uploads},origin);
+    }
+
+    if(body.action==="finalize") {
+      const sessionId=body.sessionId;
+      if(typeof sessionId!=="string") return fail(400,"invalid_session",origin);
+      const {data:session,error}=await db.from("sala_upload_sessions").select("*").eq("id",sessionId).maybeSingle();
+      if(error||!session||new Date(session.expires_at).getTime()<Date.now()) return fail(404,"session_not_found",origin);
+      if(session.status==="confirmed") return reply(200,{ok:true,ensayoId:session.ensayo_id},origin);
+      if(session.status!=="uploading") return fail(409,"session_not_uploading",origin);
+
+      for(const f of session.expected_files as any[]) {
+        const {data,error:infoError}=await db.storage.from(BUCKET).info(f.path);
+        if(infoError||!data) return fail(409,"files_incomplete",origin);
+        if(Number((data as any).size||0)!==f.size) return fail(409,"file_size_mismatch",origin);
+      }
+      const m=session.metadata as any;
+      const temas=m.temas.map((t:any)=> {
+        const f=(session.expected_files as any[]).find(x=>x.path===t.storage_path);
+        if(!f) throw new Error("metadata_file_mismatch");
+        return {...t,storage_bucket:BUCKET};
+      });
+      const {data:existing}=await db.from("ensayos").select("id").eq("id",session.ensayo_id).maybeSingle();
+      if(!existing) {
+        const {error:insertError}=await db.from("ensayos").insert({
+          id:session.ensayo_id,nombre:String(m.nombre).slice(0,120),fecha:m.fecha,
+          duracion:Number(m.duracion)||0,temas,codigo_pro:session.plan_snapshot==="pro"?m.codigo_pro:null
+        });
+        if(insertError) return fail(500,"ensayo_finalize_failed",origin);
+      }
+      await db.from("sala_upload_sessions").update({status:"confirmed",confirmed_at:new Date().toISOString()}).eq("id",session.id);
+      return reply(200,{ok:true,ensayoId:session.ensayo_id},origin);
+    }
+
+    if(body.action==="access") {
+      const id=body.ensayoId;
+      if(!validId(id)) return fail(400,"invalid_ensayo",origin);
+      const {data:ensayo,error}=await db.from("ensayos").select("id,temas,expira").eq("id",id).maybeSingle();
+      if(error||!ensayo) return fail(404,"ensayo_not_found",origin);
+      if(ensayo.expira && new Date(ensayo.expira).getTime()<Date.now()) return fail(410,"ensayo_expired",origin);
+      const files=[];
+      for(const tema of (ensayo.temas||[])) {
+        if(!tema.storage_path || tema.storage_bucket!==BUCKET) continue;
+        const {data,error:signedError}=await db.storage.from(BUCKET).createSignedUrl(tema.storage_path,TTL);
+        const {data:download,error:downloadError}=await db.storage.from(BUCKET).createSignedUrl(tema.storage_path,TTL,{download:true});
+        if(signedError||downloadError||!data?.signedUrl||!download?.signedUrl) return fail(500,"access_url_failed",origin);
+        files.push({path:tema.storage_path,signedUrl:data.signedUrl,downloadUrl:download.signedUrl});
+      }
+      return reply(200,{expiresIn:TTL,files},origin);
+    }
+    return fail(400,"unsupported_action",origin);
+  } catch (e) {
+    console.error("sala-storage failure", e instanceof Error ? e.message : "unknown");
+    return fail(500,"internal_error",origin);
+  }
 });
