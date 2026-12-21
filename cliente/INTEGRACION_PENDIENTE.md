@@ -55,3 +55,8 @@ Nombre: `sala-storage`
 ## Criterio de salida
 
 Esta rama contiene una primera integración de desarrollo, no una versión certificada ni lista para producción. Solo después de pruebas en un proyecto Supabase aislado, revisión de seguridad y aprobación explícita se podrá planificar un despliegue controlado.
+
+
+## Guía de despliegue controlado
+
+Ver `supabase/DEPLOY_STORAGE_PRIVADO.md` para el procedimiento paso a paso en el proyecto Supabase actual, con límites de alcance, comprobaciones y criterios de detención. La subida firmada del cliente usa PUT (commit `be4c2d21f4bcdce60e9428b7d20620426dffca4d`). La prueba real de Storage sigue pendiente; no considerar certificada esta integración hasta completar los casos en iOS/Android.
