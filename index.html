@@ -1588,8 +1588,8 @@ const Cloud = {
   async uploadSigned(path, token, blob) {
     const safePath = path.split('/').map(encodeURIComponent).join('/');
     const res = await fetch(`${this.url}/storage/v1/object/upload/sign/${this.BUCKET}/${safePath}?token=${encodeURIComponent(token)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': blob.type || 'audio/mp4', 'x-upsert': 'false' },
+      method: 'PUT',
+      headers: { 'Content-Type': blob.type || 'audio/mp4' },
       body: blob
     });
     await this.check(res);
