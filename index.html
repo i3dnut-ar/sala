@@ -1734,15 +1734,6 @@ async function uploadSession() {
   const big = items.find(it => it.blob.size > Cloud.MAX_BYTES);
   if (big) { toast(`⚠️ "${big.seg.name}" pesa más de 50 MB y no se puede subir. Marcá temas más cortos.`, 6000); return; }
 
-  uploading = true;
-  const btn = $('#btnUpload');
-  btn.classList.remove('offline'); btn.classList.add('busy');
-  const id = Cloud.newId();
-  const files = items.map(({seg,blob}) => ({
-    path: `${id}/${pad(seg.index)}-${Cloud.slug(seg.name)}.${extFor(seg.mime)}`,
-    contentType: blob.type || 'audio/mp4',
-    size: blob.size
-  }));
   let pro = Plan.isPro();
   let proCode = pro && typeof Plan.pro?.codigo === 'string' ? Plan.pro.codigo.trim().toUpperCase() : '';
   if (pro && !proCode) {
@@ -1755,6 +1746,16 @@ async function uploadSession() {
       return;
     }
   }
+
+  uploading = true;
+  const btn = $('#btnUpload');
+  btn.classList.remove('offline'); btn.classList.add('busy');
+  const id = Cloud.newId();
+  const files = items.map(({seg,blob}) => ({
+    path: `${id}/${pad(seg.index)}-${Cloud.slug(seg.name)}.${extFor(seg.mime)}`,
+    contentType: blob.type || 'audio/mp4',
+    size: blob.size
+  }));
   const temas = items.map((item,i) => {
     const {seg,blob}=item;
     const notas=(item.notes ? item.notes.list().filter(n=>n.local) : [])
