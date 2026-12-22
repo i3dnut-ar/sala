@@ -137,11 +137,31 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       for(const tema of (ensayo.temas||[])) {
         if(!tema.storage_path || tema.storage_bucket!==BUCKET) continue;
         const {data,error:signedError}=await db.storage.from(BUCKET).createSignedUrl(tema.storage_path,TTL);
-        const {data:download,error:downloadError}=await db.storage.from(BUCKET).createSignedUrl(tema.storage_path,TTL,{download:true});
-        if(signedError||downloadError||!data?.signedUrl||!download?.signedUrl) return fail(500,"access_url_failed",origin);
-        files.push({path:tema.storage_path,signedUrl:data.signedUrl,downloadUrl:download.signedUrl});
+        if(signedError||!data?.signedUrl) return fail(500,"access_url_failed",origin);
+        files.push({path:tema.storage_path,signedUrl:data.signedUrl});
       }
       return reply(200,{expiresIn:TTL,files},origin);
+    }
+
+    if(body.action==="download") {
+      const id=body.ensayoId;
+      if(!validId(id)) return fail(400,"invalid_ensayo",origin);
+      const {data:ensayo,error}=await db.from("ensayos").select("id,temas,expira").eq("id",id).maybeSingle();
+      if(error||!ensayo) return fail(404,"ensayo_not_found",origin);
+      if(ensayo.expira && new Date(ensayo.expira).getTime()<Date.now()) return fail(410,"ensayo_expired",origin);
+      const paths=(ensayo.temas||[]).filter((t:any)=>t.storage_path&&t.storage_bucket===BUCKET).map((t:any)=>t.storage_path);
+      if(!paths.length) return fail(404,"download_files_not_found",origin);
+      const files=[];
+      for(const path of paths) {
+        const {data,error:signedError}=await db.storage.from(BUCKET).createSignedUrl(path,TTL,{download:true});
+        if(signedError||!data?.signedUrl) return fail(500,"download_url_failed",origin);
+        files.push({path,downloadUrl:data.signedUrl});
+      }
+      const {data:quota,error:quotaError}=await db.rpc("sala_consume_download",{p_ensayo_id:id});
+      if(quotaError||!quota?.[0]) return fail(500,"download_quota_unavailable",origin);
+      const q=quota[0];
+      if(!q.allowed) return reply(429,{error:"download_limit_reached",remaining:0,used:q.downloads_used,limit:6},origin);
+      return reply(200,{files,used:q.downloads_used,remaining:q.remaining,limit:6},origin);
     }
     return fail(400,"unsupported_action",origin);
   } catch (e) {
