@@ -141,6 +141,8 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
 .hint { text-align: center; color: var(--muted); font-size: .9rem; margin: 0; }
 
 /* ---------- Grabando ---------- */
+.total-limit { text-align:center; color:var(--muted); font-size:.9rem; font-weight:700; }
+.total-limit b { color:var(--secondary); font-variant-numeric:tabular-nums; }
 .rec-status { display: flex; justify-content: center; align-items: center; gap: 10px; font-weight: 900; letter-spacing: .15em; color: var(--primary); }
 .live-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--primary); animation: blink 1s infinite; }
 .paused .live-dot { animation: none; opacity: .4; }
@@ -866,6 +868,7 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
     <div class="rec-status"><span class="live-dot"></span><span id="recState">GRABANDO</span></div>
     <div id="slotAvatarRec"></div>
     <div id="clock" class="clock">00:00:00</div>
+    <div id="totalLimit" class="total-limit" aria-live="polite">Tiempo restante del ensayo: <b id="totalLimitRemaining">01:30:00</b> · máximo <span id="totalLimitMax">01:30:00</span></div>
     <div class="now-song">Ahora: <b id="currentSong">Previa</b> · <span id="markCount">0</span> temas marcados</div>
     <button id="btnMark" class="mark-btn">MARCAR<br>NUEVO TEMA<small>La grabación no se corta</small></button>
     <div id="autoPanel" class="auto-panel hidden" aria-live="polite">
@@ -1353,6 +1356,9 @@ const AUTO = { DELAY: 6, START: 4, END: 15, MIN: 30 };
 // Límites por tema: Gratis 5 min, Banda PRO 9 min.
 const TOPIC_LIMIT_FREE = 5 * 60;
 const TOPIC_LIMIT_PRO = 9 * 60;
+// Límite total inicial por ensayo: Gratis 90 min / PRO 150 min.
+const SESSION_LIMIT_FREE = 90 * 60;
+const SESSION_LIMIT_PRO = 150 * 60;
 const SENS = {
   chica:  { label: 'Sala Chica',   thr: -36 },   // banda tranquila / acústico: corta más abajo
   normal: { label: 'Normal',       thr: -26 },
@@ -1383,11 +1389,12 @@ const Rec = {
   closing: [],          // grabadores de temas que se están cerrando (solape)
   nextIndex: 0,         // número del próximo tema
   accMs: 0, startedAt: 0, tick: null, autoTimer: null, wakeLock: null, mime: '',
-  hist: [], raw: [], loudSince: null, quietSince: null, kept: 0,
+  hist: [], raw: [], loudSince: null, quietSince: null, kept: 0, _totalWarning: null, _totalFinishing: false,
 
   /** Segundos efectivamente grabados (sin contar pausas) */
   elapsed() { return (this.accMs + (this.state === 'recording' ? performance.now() - this.startedAt : 0)) / 1000; },
   topicLimit() { return Plan.isPro() ? TOPIC_LIMIT_PRO : TOPIC_LIMIT_FREE; },
+  totalLimit() { return this.session?.plan === 'pro' ? SESSION_LIMIT_PRO : SESSION_LIMIT_FREE; },
 
   /** Cierra un tema al alcanzar su límite y conserva el resto del ensayo. */
   cutTopicAtLimit(t) {
@@ -1423,11 +1430,13 @@ const Rec = {
     this.session = {
       id: uid(),
       name: $('#sessionName').value.trim() || defaultName(),
-      createdAt: Date.now(), durationSec: 0, marks: [], status: 'recording', mime: this.mime, mode: this.mode
+      createdAt: Date.now(), durationSec: 0, marks: [], status: 'recording', mime: this.mime, mode: this.mode,
+      plan: Plan.isPro() ? 'pro' : 'free'
     };
     await DB.put('sessions', this.session);
 
     this.accMs = 0; this.startedAt = performance.now(); this.state = 'recording';
+    this._totalWarning = null; this._totalFinishing = false;
     this.closing = []; this.kept = 0; this.resetAuto();
     if (this.mode === 'manual') {
       AudioEngine.setDelay(0);
@@ -1441,7 +1450,7 @@ const Rec = {
     this.autoTimer = setInterval(() => this.autoStep(), 100);
 
     keepAwake(true);
-    this.tick = setInterval(() => this.onTick(), 250);
+    this.tick = setInterval(() => this.onTick(), 100);
     $('#markList').innerHTML = '';
     updateRecUI();
     show('recording');
@@ -1498,6 +1507,7 @@ const Rec = {
   /** ✋ MARCAR NUEVO TEMA: guarda el segundo exacto y abre un tema nuevo sin cortar la grabación */
   mark() {
     if (this.state !== 'recording' || this.mode !== 'manual') return;
+    if (this.elapsed() >= this.totalLimit()) { this.finish(); return; }
     const t = this.elapsed();
     const n = this.nextIndex++;
     this.session.marks.push(Math.round(t * 100) / 100);
@@ -1608,6 +1618,7 @@ const Rec = {
   },
 
   togglePause() {
+    if (this.state === 'paused' && this.elapsed() >= this.totalLimit()) { this.finish(); return; }
     if (this.state === 'recording') {
       this.accMs += performance.now() - this.startedAt;
       this.state = 'paused';
@@ -1672,6 +1683,22 @@ const Rec = {
   onTick() {
     const t = this.elapsed();
     $('#clock').textContent = fmtClock(t);
+    const totalRemaining = Math.max(0, this.totalLimit() - t);
+    $('#totalLimitRemaining').textContent = fmtClock(totalRemaining);
+    $('#totalLimitMax').textContent = fmtClock(this.totalLimit());
+    if (this.state === 'recording') {
+      if (totalRemaining <= 60 && totalRemaining > 15 && this._totalWarning !== '60') {
+        this._totalWarning = '60'; toast('⏱ Queda 1 minuto de ensayo.', 3000);
+      } else if (totalRemaining <= 15 && totalRemaining > 0 && this._totalWarning !== '15') {
+        this._totalWarning = '15'; toast('⏱ Quedan 15 segundos de ensayo.', 3000);
+      }
+      if (totalRemaining <= 0 && !this._totalFinishing) {
+        this._totalFinishing = true;
+        toast('⏱ Se alcanzó el máximo total del ensayo. Guardando la grabación…', 4500);
+        this.finish();
+        return;
+      }
+    }
     if (this.state === 'recording' && this.cur) {
       const topicElapsed = this.mode === 'auto'
         ? Math.max(0, t - this.cur.musicStart)
@@ -1764,6 +1791,11 @@ function updateRecUI() {
   const paused = Rec.state === 'paused';
   $('#viewRecording').classList.toggle('paused', paused);
   $('#recState').textContent = paused ? 'EN PAUSA' : 'GRABANDO';
+  if (Rec.session) {
+    $('#totalLimit').classList.remove('hidden');
+    $('#totalLimitMax').textContent = fmtClock(Rec.totalLimit());
+    $('#totalLimitRemaining').textContent = fmtClock(Math.max(0, Rec.totalLimit() - Rec.elapsed()));
+  }
   $('#btnPause').textContent = paused ? '▶ SEGUIR' : '⏸ PAUSA';
   $('#btnMark').disabled = paused;
   const n = Rec.session ? Rec.session.marks.length : 0;
