@@ -859,6 +859,9 @@ const extFor = (mime) => /mp4|aac|m4a/.test(mime) ? 'm4a' : /ogg/.test(mime) ? '
    - 15 s seguidos por debajo del umbral = fin del tema (charla entre canciones).
    - Fragmentos con menos de 30 s de música se descartan solos (afinaciones, charlas). */
 const AUTO = { DELAY: 6, START: 4, END: 15, MIN: 30 };
+// Límites por tema: Gratis 5 min, Banda PRO 9 min.
+const TOPIC_LIMIT_FREE = 5 * 60;
+const TOPIC_LIMIT_PRO = 9 * 60;
 const SENS = {
   chica:  { label: 'Sala Chica',   thr: -36 },   // banda tranquila / acústico: corta más abajo
   normal: { label: 'Normal',       thr: -26 },
@@ -893,6 +896,31 @@ const Rec = {
 
   /** Segundos efectivamente grabados (sin contar pausas) */
   elapsed() { return (this.accMs + (this.state === 'recording' ? performance.now() - this.startedAt : 0)) / 1000; },
+  topicLimit() { return Plan.isPro() ? TOPIC_LIMIT_PRO : TOPIC_LIMIT_FREE; },
+
+  /** Cierra un tema al alcanzar su límite y conserva el resto del ensayo. */
+  cutTopicAtLimit(t) {
+    const h = this.cur; if (!h || this.state !== 'recording') return;
+    if (this.mode === 'auto') {
+      this.autoEnd(t, true);
+      toast(`⏱ Límite de ${this.topicLimit()/60} min alcanzado. El tema quedó guardado; SALA espera el siguiente.`, 4000);
+      return;
+    }
+    const limit = this.topicLimit();
+    h.seg.endSec = t;
+    const n = this.nextIndex++;
+    this.cur = this.startSegment(n, `Tema ${n}`, t);
+    this.closing.push(h);
+    setTimeout(() => {
+      try { if (h.rec.state !== 'inactive') h.rec.stop(); } catch (e) {}
+      this.closing = this.closing.filter(x => x !== h);
+    }, 400);
+    this.session.marks.push(Math.round(t * 100) / 100);
+    DB.put('sessions', this.session).catch(console.error);
+    this.addMarkRow(n, t);
+    toast(`⏱ Tema cerrado al llegar a ${limit/60} min. Continúa en Tema ${n}.`, 4000);
+    updateRecUI();
+  },
 
   async start() {
     if (this.state !== 'idle') return;
@@ -1153,6 +1181,27 @@ const Rec = {
   onTick() {
     const t = this.elapsed();
     $('#clock').textContent = fmtClock(t);
+    if (this.state === 'recording' && this.cur) {
+      const topicElapsed = this.mode === 'auto'
+        ? Math.max(0, t - this.cur.musicStart)
+        : Math.max(0, t - this.cur.seg.startSec);
+      const remaining = Math.max(0, this.topicLimit() - topicElapsed);
+      if (this.mode === 'manual') {
+        $('#currentSong').textContent = `${this.cur.seg.name} · quedan ${fmtShort(remaining)}`;
+      }
+      const warningKey = this.cur.seg.id;
+      if (remaining <= 60 && remaining > 15 && this._topicWarning !== warningKey + ':60') {
+        this._topicWarning = warningKey + ':60';
+        toast('⏱ Queda 1 minuto para cerrar este tema.', 2500);
+      } else if (remaining <= 15 && remaining > 0 && this._topicWarning !== warningKey + ':15') {
+        this._topicWarning = warningKey + ':15';
+        toast('⏱ Quedan 15 segundos para cerrar este tema.', 2500);
+      }
+      if (remaining <= 0) {
+        this._topicWarning = null;
+        this.cutTopicAtLimit(t);
+      }
+    }
     // Cada ~5 s guarda la duración por si se corta todo de golpe
     if (this.state === 'recording' && Math.floor(t) % 5 === 0 && Math.floor(t) !== this._lastSave) {
       this._lastSave = Math.floor(t);
