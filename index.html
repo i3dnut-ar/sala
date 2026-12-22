@@ -443,6 +443,10 @@ footer b { color: var(--primary); }
       <div id="sharedMeta" class="meta"></div>
     </div>
     <div id="sharedExpira" class="plan-note hidden"></div>
+    <div id="sharedDownloadBox" class="card hidden">
+      <div id="sharedDownloadStatus" class="meta">Descargas restantes: 6 de 6</div>
+      <button id="sharedDownloadAll" class="primary-btn" type="button" style="width:100%;margin-top:10px">⬇ Descargar ensayo completo</button>
+    </div>
     <div id="sharedList" class="view"></div>
     <a id="ctaApp" class="cta" href="./">¿Querés grabar los ensayos de tu banda sin internet?<b>Probá i3dNut SALA gratis</b></a>
   </section>
@@ -1844,17 +1848,48 @@ async function openShared(id) {
         if (!t.storage_path || t.storage_bucket !== 'ensayos-privado') return t;
         const f = byPath.get(t.storage_path);
         if (!f) throw new Error('No se pudo autorizar la reproducción de un tema');
-        return { ...t, url:f.signedUrl, download_url:f.downloadUrl };
+        return { ...t, url:f.signedUrl, download_url:null };
       });
     }
     $('#sharedMeta').textContent = `${DIAS[d.getDay()]} ${d.toLocaleDateString('es-AR')} · ${fmtShort(e.duracion)} · ${temas.length} archivo${temas.length === 1 ? '' : 's'}`;
+    const privateFiles = temas.some(t => t.storage_path && t.storage_bucket === 'ensayos-privado');
+    const downloadBox = $('#sharedDownloadBox');
+    downloadBox.classList.toggle('hidden', !privateFiles);
+    if (privateFiles) {
+      $('#sharedDownloadStatus').textContent = 'Descargas restantes: 6 de 6';
+      $('#sharedDownloadAll').disabled = false;
+      $('#sharedDownloadAll').onclick = async () => {
+        const button = $('#sharedDownloadAll');
+        button.disabled = true; button.textContent = 'Preparando descarga…';
+        try {
+          const result = await Cloud.storageAction({ action:'download', ensayoId:id });
+          $('#sharedDownloadStatus').textContent = result.pro ? 'Descargas ilimitadas · Banda PRO' : `Descargas restantes: ${result.remaining} de 6`;
+          for (const f of (result.files || [])) {
+            const a = document.createElement('a'); a.href = f.downloadUrl; a.download = ''; a.rel = 'noopener';
+            document.body.appendChild(a); a.click(); a.remove();
+          }
+          button.textContent = result.pro || result.remaining > 0 ? '⬇ Descargar ensayo completo' : 'Límite de descargas alcanzado';
+          button.disabled = !result.pro && result.remaining <= 0;
+        } catch (err) {
+          if (err.status === 429) {
+            $('#sharedDownloadStatus').textContent = 'Se alcanzó el límite de 6 descargas de este ensayo.';
+            button.textContent = 'Límite de descargas alcanzado';
+          } else {
+            $('#sharedDownloadStatus').textContent = 'No se pudo preparar la descarga. Probá nuevamente.';
+            button.textContent = '⬇ Descargar ensayo completo';
+          }
+          button.disabled = err.status === 429;
+          if (err.status !== 429) console.warn('Descarga de ensayo', err);
+        }
+      };
+    }
     box.innerHTML = temas.map(t => {
       const file = encodeURIComponent(`${safeFile(t.nombre)}.${/mp4|m4a|aac/.test(t.tipo || t.url) ? 'm4a' : /wav/.test(t.tipo || '') ? 'wav' : 'webm'}`);
       return `<div class="card seg">
         <div class="seg-num">${t.n === 0 ? 'ANTES DEL PRIMER TEMA' : 'TEMA ' + t.n} · ${fmtShort((t.fin || 0) - (t.inicio || 0))}</div>
         <div style="font-size:1.15rem;font-weight:800">${esc(t.nombre)}</div>
         <audio controls preload="metadata" src="${esc(t.url)}" data-n="${t.n}"></audio>
-        <a class="dl-link" href="${esc(t.download_url || (t.url + '?download=' + file))}" download>⬇ Descargar</a>
+${t.storage_bucket === 'ensayos-privado' ? '' : `<a class="dl-link" href="${esc(t.download_url || (t.url + '?download=' + file))}" download>⬇ Descargar</a>`}
       </div>`;
     }).join('');
     box.querySelectorAll('audio').forEach(audio => {
