@@ -1,6 +1,6 @@
 // i3dNut SALA — autorización de Storage privado.
 // Desplegar únicamente en un proyecto Supabase de prueba después de revisar secrets.
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { withSupabase } from "npm:@supabase/server@1";
 
 const BUCKET = "ensayos-privado";
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -20,15 +20,14 @@ const validId = (s: unknown): s is string => typeof s==="string" && /^[A-Za-z0-9
 const validPath = (s: unknown, id: string) => typeof s==="string" && s.startsWith(id+"/") && !s.includes("..") && /^[A-Za-z0-9]{16}\/[0-9]{2,3}-[a-z0-9-]{1,40}\.(m4a|ogg|webm|wav)$/.test(s);
 const allowedMime = new Set(["audio/mp4","audio/x-m4a","audio/aac","audio/webm","audio/ogg","audio/wav","audio/mpeg"]);
 
-Deno.serve(async (req) => {
+Deno.serve(withSupabase({ auth: "publishable" }, async (req, ctx) => {
   const origin = req.headers.get("origin");
   if (req.method==="OPTIONS") return new Response("ok",{headers:cors(origin)});
   if (req.method!=="POST") return fail(405,"method_not_allowed",origin);
   if (origin && !ORIGINS.has(origin)) return fail(403,"origin_not_allowed",origin);
 
-  const url=Deno.env.get("SUPABASE_URL"), key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if(!url||!key) return fail(500,"server_configuration_missing",origin);
-  const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+  // @supabase/server valida la clave publicable; el cliente admin solo vive en esta función.
+  const db=ctx.supabaseAdmin;
   let body: Record<string,unknown>;
   try { body=await req.json(); } catch { return fail(400,"invalid_json",origin); }
 
@@ -129,4 +128,4 @@ Deno.serve(async (req) => {
     console.error("sala-storage failure", e instanceof Error ? e.message : "unknown");
     return fail(500,"internal_error",origin);
   }
-});
+}));
