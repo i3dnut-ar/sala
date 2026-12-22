@@ -20,7 +20,7 @@ const validId = (s: unknown): s is string => typeof s==="string" && /^[A-Za-z0-9
 const validPath = (s: unknown, id: string) => typeof s==="string" && s.startsWith(id+"/") && !s.includes("..") && /^[A-Za-z0-9]{16}\/[0-9]{2,3}-[a-z0-9-]{1,40}\.(m4a|ogg|webm|wav)$/.test(s);
 const allowedMime = new Set(["audio/mp4","audio/x-m4a","audio/aac","audio/webm","audio/ogg","audio/wav","audio/mpeg"]);
 
-Deno.serve(withSupabase({ auth: "publishable" }, async (req, ctx) => {
+Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, ctx) => {
   const origin = req.headers.get("origin");
   if (req.method==="OPTIONS") return new Response("ok",{headers:cors(origin)});
   if (req.method!=="POST") return fail(405,"method_not_allowed",origin);
