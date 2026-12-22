@@ -56,7 +56,7 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       const temas=(metadata as any).temas;
       for(const tema of temas) {
         const inicio=Number(tema?.inicio), fin=Number(tema?.fin);
-        if(!Number.isFinite(inicio)||!Number.isFinite(fin)||inicio<0||fin<=inicio||fin-inicio>maxTopicSeconds+1)
+        if(!Number.isFinite(inicio)||!Number.isFinite(fin)||inicio<0||fin<=inicio||fin-inicio>maxTopicSeconds+8)
           return fail(400,"topic_duration_limit",origin);
       }
 
@@ -106,7 +106,7 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
         const f=(session.expected_files as any[]).find(x=>x.path===t.storage_path);
         if(!f) throw new Error("metadata_file_mismatch");
         const duration=Number(t.fin)-Number(t.inicio);
-        if(!Number.isFinite(duration)||duration<=0||duration>maxTopicSeconds+1)
+        if(!Number.isFinite(duration)||duration<=0||duration>maxTopicSeconds+8)
           throw new Error("topic_duration_limit");
         return {...t,storage_bucket:BUCKET};
       });
