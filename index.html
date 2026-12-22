@@ -1597,7 +1597,9 @@ function encodeWav(buf) {
 const Cloud = {
   url: ((window.I3D_CONFIG || {}).SUPABASE_URL || '').trim().replace(/\/+$/, ''),
   key: ((window.I3D_CONFIG || {}).SUPABASE_ANON_KEY || '').trim(),
-  BUCKET: 'ensayos-privado',
+  // El bucket público se conserva solo para compatibilidad con métodos/ensayos históricos.
+  BUCKET: 'ensayos',
+  PRIVATE_BUCKET: 'ensayos-privado',
   MAX_BYTES: 50 * 1024 * 1024,       // límite por archivo del plan gratis de Supabase
 
   configured() { return /^https:\/\/.+/.test(this.url) && this.key.length > 20 && !this.key.includes('PEGAR_ACA'); },
@@ -1636,7 +1638,7 @@ const Cloud = {
 
   async uploadSigned(path, token, blob) {
     const safePath = path.split('/').map(encodeURIComponent).join('/');
-    const res = await fetch(`${this.url}/storage/v1/object/upload/sign/${this.BUCKET}/${safePath}?token=${encodeURIComponent(token)}`, {
+    const res = await fetch(`${this.url}/storage/v1/object/upload/sign/${this.PRIVATE_BUCKET}/${safePath}?token=${encodeURIComponent(token)}`, {
       method: 'PUT',
       headers: { 'Content-Type': blob.type || 'audio/mp4' },
       body: blob
