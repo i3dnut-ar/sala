@@ -443,6 +443,10 @@ footer b { color: var(--primary); }
       <div id="sharedMeta" class="meta"></div>
     </div>
     <div id="sharedExpira" class="plan-note hidden"></div>
+    <div id="sharedDownloadBox" class="card hidden">
+      <div id="sharedDownloadStatus" class="meta">Descargas restantes: 6 de 6</div>
+      <button id="sharedDownloadAll" class="primary-btn" type="button" style="width:100%;margin-top:10px">⬇ Descargar ensayo completo</button>
+    </div>
     <div id="sharedList" class="view"></div>
     <a id="ctaApp" class="cta" href="./">¿Querés grabar los ensayos de tu banda sin internet?<b>Probá i3dNut SALA gratis</b></a>
   </section>
@@ -859,6 +863,9 @@ const extFor = (mime) => /mp4|aac|m4a/.test(mime) ? 'm4a' : /ogg/.test(mime) ? '
    - 15 s seguidos por debajo del umbral = fin del tema (charla entre canciones).
    - Fragmentos con menos de 30 s de música se descartan solos (afinaciones, charlas). */
 const AUTO = { DELAY: 6, START: 4, END: 15, MIN: 30 };
+// Límites por tema: Gratis 5 min, Banda PRO 9 min.
+const TOPIC_LIMIT_FREE = 5 * 60;
+const TOPIC_LIMIT_PRO = 9 * 60;
 const SENS = {
   chica:  { label: 'Sala Chica',   thr: -36 },   // banda tranquila / acústico: corta más abajo
   normal: { label: 'Normal',       thr: -26 },
@@ -893,6 +900,31 @@ const Rec = {
 
   /** Segundos efectivamente grabados (sin contar pausas) */
   elapsed() { return (this.accMs + (this.state === 'recording' ? performance.now() - this.startedAt : 0)) / 1000; },
+  topicLimit() { return Plan.isPro() ? TOPIC_LIMIT_PRO : TOPIC_LIMIT_FREE; },
+
+  /** Cierra un tema al alcanzar su límite y conserva el resto del ensayo. */
+  cutTopicAtLimit(t) {
+    const h = this.cur; if (!h || this.state !== 'recording') return;
+    if (this.mode === 'auto') {
+      this.autoEnd(t, true);
+      toast(`⏱ Límite de ${this.topicLimit()/60} min alcanzado. El tema quedó guardado; SALA espera el siguiente.`, 4000);
+      return;
+    }
+    const limit = this.topicLimit();
+    h.seg.endSec = t;
+    const n = this.nextIndex++;
+    this.cur = this.startSegment(n, `Tema ${n}`, t);
+    this.closing.push(h);
+    setTimeout(() => {
+      try { if (h.rec.state !== 'inactive') h.rec.stop(); } catch (e) {}
+      this.closing = this.closing.filter(x => x !== h);
+    }, 400);
+    this.session.marks.push(Math.round(t * 100) / 100);
+    DB.put('sessions', this.session).catch(console.error);
+    this.addMarkRow(n, t);
+    toast(`⏱ Tema cerrado al llegar a ${limit/60} min. Continúa en Tema ${n}.`, 4000);
+    updateRecUI();
+  },
 
   async start() {
     if (this.state !== 'idle') return;
@@ -1153,6 +1185,27 @@ const Rec = {
   onTick() {
     const t = this.elapsed();
     $('#clock').textContent = fmtClock(t);
+    if (this.state === 'recording' && this.cur) {
+      const topicElapsed = this.mode === 'auto'
+        ? Math.max(0, t - this.cur.musicStart)
+        : Math.max(0, t - this.cur.seg.startSec);
+      const remaining = Math.max(0, this.topicLimit() - topicElapsed);
+      if (this.mode === 'manual') {
+        $('#currentSong').textContent = `${this.cur.seg.name} · quedan ${fmtShort(remaining)}`;
+      }
+      const warningKey = this.cur.seg.id;
+      if (remaining <= 60 && remaining > 15 && this._topicWarning !== warningKey + ':60') {
+        this._topicWarning = warningKey + ':60';
+        toast('⏱ Queda 1 minuto para cerrar este tema.', 2500);
+      } else if (remaining <= 15 && remaining > 0 && this._topicWarning !== warningKey + ':15') {
+        this._topicWarning = warningKey + ':15';
+        toast('⏱ Quedan 15 segundos para cerrar este tema.', 2500);
+      }
+      if (remaining <= 0) {
+        this._topicWarning = null;
+        this.cutTopicAtLimit(t);
+      }
+    }
     // Cada ~5 s guarda la duración por si se corta todo de golpe
     if (this.state === 'recording' && Math.floor(t) % 5 === 0 && Math.floor(t) !== this._lastSave) {
       this._lastSave = Math.floor(t);
@@ -1548,7 +1601,9 @@ function encodeWav(buf) {
 const Cloud = {
   url: ((window.I3D_CONFIG || {}).SUPABASE_URL || '').trim().replace(/\/+$/, ''),
   key: ((window.I3D_CONFIG || {}).SUPABASE_ANON_KEY || '').trim(),
+  // El bucket público se conserva solo para compatibilidad con métodos/ensayos históricos.
   BUCKET: 'ensayos',
+  PRIVATE_BUCKET: 'ensayos-privado',
   MAX_BYTES: 50 * 1024 * 1024,       // límite por archivo del plan gratis de Supabase
 
   configured() { return /^https:\/\/.+/.test(this.url) && this.key.length > 20 && !this.key.includes('PEGAR_ACA'); },
@@ -1587,7 +1642,7 @@ const Cloud = {
 
   async uploadSigned(path, token, blob) {
     const safePath = path.split('/').map(encodeURIComponent).join('/');
-    const res = await fetch(`${this.url}/storage/v1/object/upload/sign/${this.BUCKET}/${safePath}?token=${encodeURIComponent(token)}`, {
+    const res = await fetch(`${this.url}/storage/v1/object/upload/sign/${this.PRIVATE_BUCKET}/${safePath}?token=${encodeURIComponent(token)}`, {
       method: 'PUT',
       headers: { 'Content-Type': blob.type || 'audio/mp4' },
       body: blob
@@ -1793,17 +1848,60 @@ async function openShared(id) {
         if (!t.storage_path || t.storage_bucket !== 'ensayos-privado') return t;
         const f = byPath.get(t.storage_path);
         if (!f) throw new Error('No se pudo autorizar la reproducción de un tema');
-        return { ...t, url:f.signedUrl, download_url:f.downloadUrl };
+        return { ...t, url:f.signedUrl, download_url:null };
       });
     }
     $('#sharedMeta').textContent = `${DIAS[d.getDay()]} ${d.toLocaleDateString('es-AR')} · ${fmtShort(e.duracion)} · ${temas.length} archivo${temas.length === 1 ? '' : 's'}`;
+    const privateFiles = temas.some(t => t.storage_path && t.storage_bucket === 'ensayos-privado');
+    const downloadBox = $('#sharedDownloadBox');
+    downloadBox.classList.toggle('hidden', !privateFiles);
+    if (privateFiles) {
+      const downloadButton = $('#sharedDownloadAll');
+      downloadButton.disabled = true;
+      try {
+        const quota = await Cloud.storageAction({ action:'download_status', ensayoId:id });
+        $('#sharedDownloadStatus').textContent = quota.pro
+          ? 'Descargas ilimitadas · Banda PRO'
+          : `Descargas restantes: ${quota.remaining} de 6`;
+        downloadButton.disabled = !quota.pro && quota.remaining <= 0;
+        if (downloadButton.disabled) downloadButton.textContent = 'Límite de descargas alcanzado';
+      } catch (statusError) {
+        $('#sharedDownloadStatus').textContent = 'No se pudo consultar el saldo de descargas. Recargá el enlace.';
+        downloadButton.textContent = 'Saldo no disponible';
+        downloadButton.disabled = true;
+      }
+      downloadButton.onclick = async () => {
+        const button = $('#sharedDownloadAll');
+        button.disabled = true; button.textContent = 'Preparando descarga…';
+        try {
+          const result = await Cloud.storageAction({ action:'download', ensayoId:id });
+          $('#sharedDownloadStatus').textContent = result.pro ? 'Descargas ilimitadas · Banda PRO' : `Descargas restantes: ${result.remaining} de 6`;
+          for (const f of (result.files || [])) {
+            const a = document.createElement('a'); a.href = f.downloadUrl; a.download = ''; a.rel = 'noopener';
+            document.body.appendChild(a); a.click(); a.remove();
+          }
+          button.textContent = result.pro || result.remaining > 0 ? '⬇ Descargar ensayo completo' : 'Límite de descargas alcanzado';
+          button.disabled = !result.pro && result.remaining <= 0;
+        } catch (err) {
+          if (err.status === 429) {
+            $('#sharedDownloadStatus').textContent = 'Se alcanzó el límite de 6 descargas de este ensayo.';
+            button.textContent = 'Límite de descargas alcanzado';
+          } else {
+            $('#sharedDownloadStatus').textContent = 'No se pudo preparar la descarga. Probá nuevamente.';
+            button.textContent = '⬇ Descargar ensayo completo';
+          }
+          button.disabled = err.status === 429;
+          if (err.status !== 429) console.warn('Descarga de ensayo', err);
+        }
+      };
+    }
     box.innerHTML = temas.map(t => {
       const file = encodeURIComponent(`${safeFile(t.nombre)}.${/mp4|m4a|aac/.test(t.tipo || t.url) ? 'm4a' : /wav/.test(t.tipo || '') ? 'wav' : 'webm'}`);
       return `<div class="card seg">
         <div class="seg-num">${t.n === 0 ? 'ANTES DEL PRIMER TEMA' : 'TEMA ' + t.n} · ${fmtShort((t.fin || 0) - (t.inicio || 0))}</div>
         <div style="font-size:1.15rem;font-weight:800">${esc(t.nombre)}</div>
         <audio controls preload="metadata" src="${esc(t.url)}" data-n="${t.n}"></audio>
-        <a class="dl-link" href="${esc(t.download_url || (t.url + '?download=' + file))}" download>⬇ Descargar</a>
+${t.storage_bucket === 'ensayos-privado' ? '' : `<a class="dl-link" href="${esc(t.download_url || (t.url + '?download=' + file))}" download>⬇ Descargar</a>`}
       </div>`;
     }).join('');
     box.querySelectorAll('audio').forEach(audio => {
