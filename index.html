@@ -1856,9 +1856,21 @@ async function openShared(id) {
     const downloadBox = $('#sharedDownloadBox');
     downloadBox.classList.toggle('hidden', !privateFiles);
     if (privateFiles) {
-      $('#sharedDownloadStatus').textContent = 'Descargas restantes: 6 de 6';
-      $('#sharedDownloadAll').disabled = false;
-      $('#sharedDownloadAll').onclick = async () => {
+      const downloadButton = $('#sharedDownloadAll');
+      downloadButton.disabled = true;
+      try {
+        const quota = await Cloud.storageAction({ action:'download_status', ensayoId:id });
+        $('#sharedDownloadStatus').textContent = quota.pro
+          ? 'Descargas ilimitadas · Banda PRO'
+          : `Descargas restantes: ${quota.remaining} de 6`;
+        downloadButton.disabled = !quota.pro && quota.remaining <= 0;
+        if (downloadButton.disabled) downloadButton.textContent = 'Límite de descargas alcanzado';
+      } catch (statusError) {
+        $('#sharedDownloadStatus').textContent = 'No se pudo consultar el saldo de descargas. Recargá el enlace.';
+        downloadButton.textContent = 'Saldo no disponible';
+        downloadButton.disabled = true;
+      }
+      downloadButton.onclick = async () => {
         const button = $('#sharedDownloadAll');
         button.disabled = true; button.textContent = 'Preparando descarga…';
         try {
