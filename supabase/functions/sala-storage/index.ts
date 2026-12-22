@@ -5,6 +5,8 @@ import { withSupabase } from "npm:@supabase/server@1";
 const BUCKET = "ensayos-privado";
 const MAX_BYTES = 50 * 1024 * 1024;
 const MAX_FILES = 60;
+const SESSION_LIMIT_FREE = 90 * 60;
+const SESSION_LIMIT_PRO = 150 * 60;
 const TTL = 600;
 const ORIGINS = new Set(["https://i3dnut-ar.github.io", "https://i3dnut.netlify.app"]);
 const cors = (origin: string | null) => ({
@@ -53,6 +55,10 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
         plan="pro";
       }
       const maxTopicSeconds=plan==="pro"?9*60:5*60;
+      const maxSessionSeconds=plan==="pro"?SESSION_LIMIT_PRO:SESSION_LIMIT_FREE;
+      const declaredDuration=Number((metadata as any).duracion);
+      if(!Number.isFinite(declaredDuration)||declaredDuration<=0||declaredDuration>maxSessionSeconds)
+        return fail(400,"session_duration_limit",origin);
       const temas=(metadata as any).temas;
       for(const tema of temas) {
         const inicio=Number(tema?.inicio), fin=Number(tema?.fin);
@@ -103,6 +109,10 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       }
       const m=session.metadata as any;
       const maxTopicSeconds=session.plan_snapshot==="pro"?9*60:5*60;
+      const maxSessionSeconds=session.plan_snapshot==="pro"?SESSION_LIMIT_PRO:SESSION_LIMIT_FREE;
+      const declaredDuration=Number(m.duracion);
+      if(!Number.isFinite(declaredDuration)||declaredDuration<=0||declaredDuration>maxSessionSeconds)
+        return fail(400,"session_duration_limit",origin);
       const temas=m.temas.map((t:any)=> {
         const f=(session.expected_files as any[]).find(x=>x.path===t.storage_path);
         if(!f) throw new Error("metadata_file_mismatch");
