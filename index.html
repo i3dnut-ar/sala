@@ -1734,6 +1734,19 @@ async function uploadSession() {
   const big = items.find(it => it.blob.size > Cloud.MAX_BYTES);
   if (big) { toast(`⚠️ "${big.seg.name}" pesa más de 50 MB y no se puede subir. Marcá temas más cortos.`, 6000); return; }
 
+  let pro = Plan.isPro();
+  let proCode = pro && typeof Plan.pro?.codigo === 'string' ? Plan.pro.codigo.trim().toUpperCase() : '';
+  if (pro && !proCode) {
+    // No permitir que un estado visual PRO sin código se degrade silenciosamente a Free.
+    await Plan.load();
+    pro = Plan.isPro();
+    proCode = pro && typeof Plan.pro?.codigo === 'string' ? Plan.pro.codigo.trim().toUpperCase() : '';
+    if (!proCode) {
+      toast('⭐ Tu pantalla indica PRO, pero falta recuperar el código. Volvé a activar tu código PRO antes de subir.', 7000);
+      return;
+    }
+  }
+
   uploading = true;
   const btn = $('#btnUpload');
   btn.classList.remove('offline'); btn.classList.add('busy');
@@ -1743,7 +1756,6 @@ async function uploadSession() {
     contentType: blob.type || 'audio/mp4',
     size: blob.size
   }));
-  const pro = Plan.isPro();
   const temas = items.map((item,i) => {
     const {seg,blob}=item;
     const notas=(item.notes ? item.notes.list().filter(n=>n.local) : [])
@@ -1755,10 +1767,12 @@ async function uploadSession() {
     btn.textContent = '🔐 Autorizando subida…';
     const prepared = await Cloud.storageAction({
       action:'prepare', ensayoId:id, files,
-      device_id:DEVICE_ID, codigo_pro:pro ? Plan.pro.codigo : null,
+      device_id:DEVICE_ID, codigo_pro:pro ? proCode : null,
       metadata:{nombre:s.name.slice(0,120),fecha:new Date(s.createdAt).toISOString(),
-        duracion:Math.round(s.durationSec||0),temas,codigo_pro:pro?Plan.pro.codigo:null}
+        duracion:Math.round(s.durationSec||0),temas,codigo_pro:pro?proCode:null}
     });
+    if(prepared.plan !== (pro ? 'pro' : 'free'))
+      throw new Error('El servidor no reconoció el plan esperado. No se subió el ensayo.');
     if(!Array.isArray(prepared.uploads)||prepared.uploads.length!==items.length)
       throw new Error('El servidor no autorizó todos los archivos');
     let next=0, completed=0, uploadError=null;
@@ -1973,8 +1987,17 @@ const Plan = {
     return true;
   },
   async load() {
-    try { this.pro = JSON.parse(localStorage.getItem('i3dnut-pro') || 'null'); } catch (e) {}
-    if (!this.pro) { try { this.pro = (await DB.get('settings', 'pro')) || null; } catch (e) {} }
+    let localPro = null, dbPro = null;
+    try { localPro = JSON.parse(localStorage.getItem('i3dnut-pro') || 'null'); } catch (e) {}
+    try { dbPro = (await DB.get('settings', 'pro')) || null; } catch (e) {}
+    // Si localStorage conserva un estado PRO incompleto, recuperar el código
+    // válido de IndexedDB en vez de mostrar PRO y subir como Free.
+    this.pro = localPro && typeof localPro.codigo === 'string' && localPro.codigo.trim()
+      ? localPro
+      : dbPro && typeof dbPro.codigo === 'string' && dbPro.codigo.trim()
+        ? dbPro
+        : localPro || dbPro || null;
+    if (this.pro) this.save();
   },
   save() {
     try { this.pro ? localStorage.setItem('i3dnut-pro', JSON.stringify(this.pro)) : localStorage.removeItem('i3dnut-pro'); } catch (e) {}

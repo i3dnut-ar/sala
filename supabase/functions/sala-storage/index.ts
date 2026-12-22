@@ -70,7 +70,8 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
 
       const expected=(files as any[]).map(f=>({path:f.path,contentType:f.contentType,size:f.size}));
       const {data:session,error:sessionError}=await db.from("sala_upload_sessions").insert({
-        ensayo_id:id,expected_files:expected,metadata,plan_snapshot:plan
+        ensayo_id:id,expected_files:expected,
+        metadata:{...(metadata as any),codigo_pro:plan==="pro"?code:null},plan_snapshot:plan
       }).select("id").single();
       if(sessionError||!session) return fail(500,"session_create_failed",origin);
 
@@ -84,7 +85,7 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
         uploads.push({path:f.path,token:data.token});
       }
       await db.from("sala_upload_sessions").update({status:"uploading"}).eq("id",session.id);
-      return reply(200,{sessionId:session.id,uploads},origin);
+      return reply(200,{sessionId:session.id,uploads,plan},origin);
     }
 
     if(body.action==="finalize") {
