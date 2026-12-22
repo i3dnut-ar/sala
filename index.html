@@ -1597,7 +1597,7 @@ function encodeWav(buf) {
 const Cloud = {
   url: ((window.I3D_CONFIG || {}).SUPABASE_URL || '').trim().replace(/\/+$/, ''),
   key: ((window.I3D_CONFIG || {}).SUPABASE_ANON_KEY || '').trim(),
-  BUCKET: 'ensayos',
+  BUCKET: 'ensayos-privado',
   MAX_BYTES: 50 * 1024 * 1024,       // límite por archivo del plan gratis de Supabase
 
   configured() { return /^https:\/\/.+/.test(this.url) && this.key.length > 20 && !this.key.includes('PEGAR_ACA'); },
