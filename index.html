@@ -1574,6 +1574,28 @@ const Cloud = {
 
   publicUrl(path) { return `${this.url}/storage/v1/object/public/${this.BUCKET}/${path}`; },
 
+  async storageAction(payload) {
+    const res = await fetch(`${this.url}/functions/v1/sala-storage`, {
+      method: 'POST',
+      headers: this.headers({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+      cache: 'no-store'
+    });
+    await this.check(res);
+    return res.json();
+  },
+
+  async uploadSigned(path, token, blob) {
+    const safePath = path.split('/').map(encodeURIComponent).join('/');
+    const res = await fetch(`${this.url}/storage/v1/object/upload/sign/${this.BUCKET}/${safePath}?token=${encodeURIComponent(token)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': blob.type || 'audio/mp4' },
+      body: blob
+    });
+    await this.check(res);
+    return true;
+  },
+
   async check(res) {
     if (res.ok) return res;
     let msg = res.status + '';
@@ -1661,36 +1683,54 @@ async function uploadSession() {
   const btn = $('#btnUpload');
   btn.classList.remove('offline'); btn.classList.add('busy');
   const id = Cloud.newId();
-  const temas = [];
+  const files = items.map(({seg,blob}) => ({
+    path: `${id}/${pad(seg.index)}-${Cloud.slug(seg.name)}.${extFor(seg.mime)}`,
+    contentType: blob.type || 'audio/mp4',
+    size: blob.size
+  }));
+  const pro = Plan.isPro();
+  const temas = items.map((item,i) => {
+    const {seg,blob}=item;
+    const notas=(item.notes ? item.notes.list().filter(n=>n.local) : [])
+      .map(n=>({s:Math.round(n.s*10)/10,texto:n.texto}));
+    return {n:seg.index,nombre:seg.name,inicio:Math.round(seg.startSec),fin:Math.round(seg.endSec),
+      storage_path:files[i].path,storage_bucket:'ensayos-privado',tipo:blob.type,notas};
+  });
   try {
-    for (let i = 0; i < items.length; i++) {
-      const { seg, blob } = items[i];
-      btn.textContent = `⏫ Subiendo tema ${i + 1} de ${items.length}… no cierres la app`;
-      const path = `${id}/${pad(seg.index)}-${Cloud.slug(seg.name)}.${extFor(seg.mime)}`;
-      const url = await Cloud.uploadFile(path, blob);
-      const notas = (items[i].notes ? items[i].notes.list().filter(n => n.local) : [])
-        .map(n => ({ s: Math.round(n.s * 10) / 10, texto: n.texto }));
-      temas.push({ n: seg.index, nombre: seg.name, inicio: Math.round(seg.startSec), fin: Math.round(seg.endSec), url, tipo: blob.type, notas });
-    }
-    btn.textContent = '💾 Guardando ensayo…';
-    const pro = Plan.isPro();
-    await Cloud.insertEnsayo({
-      id, nombre: s.name.slice(0, 120), fecha: new Date(s.createdAt).toISOString(),
-      duracion: Math.round(s.durationSec || 0), temas,
-      codigo_pro: pro ? Plan.pro.codigo : null          // el servidor verifica el código y decide el vencimiento
+    btn.textContent = '🔐 Autorizando subida…';
+    const prepared = await Cloud.storageAction({
+      action:'prepare', ensayoId:id, files,
+      device_id:DEVICE_ID, codigo_pro:pro ? Plan.pro.codigo : null,
+      metadata:{nombre:s.name.slice(0,120),fecha:new Date(s.createdAt).toISOString(),
+        duracion:Math.round(s.durationSec||0),temas,codigo_pro:pro?Plan.pro.codigo:null}
     });
-    s.cloud = { id, link: Cloud.shareLink(id), at: Date.now(), expira: pro ? null : Date.now() + 7 * 864e5 };
-    await DB.put('sessions', s);                // queda guardado en el teléfono: no hay que volver a subirlo
-    toast('✅ ¡Subido! Mandá el link a la banda', 3000);
-    navigator.vibrate && navigator.vibrate([40, 40, 40]);
-  } catch (err) {
+    if(!Array.isArray(prepared.uploads)||prepared.uploads.length!==items.length)
+      throw new Error('El servidor no autorizó todos los archivos');
+    let next=0, completed=0, uploadError=null;
+    const worker=async()=>{
+      while(!uploadError) {
+        const i=next++; if(i>=items.length) return;
+        try {
+          await Cloud.uploadSigned(files[i].path,prepared.uploads[i].token,items[i].blob);
+          completed++;
+          btn.textContent=`⏫ Subiendo tema ${completed} de ${items.length}… no cierres la app`;
+        } catch(e) { uploadError=e; }
+      }
+    };
+    await Promise.all(Array.from({length:Math.min(3,items.length)},worker));
+    if(uploadError) throw uploadError;
+    btn.textContent='🔎 Verificando audios…';
+    await Cloud.storageAction({action:'finalize',sessionId:prepared.sessionId});
+    s.cloud={id,link:Cloud.shareLink(id),at:Date.now(),expira:pro?null:Date.now()+7*864e5};
+    await DB.put('sessions',s);
+    toast('✅ ¡Subido! Mandá el link a la banda',3000);
+    navigator.vibrate&&navigator.vibrate([40,40,40]);
+  } catch(err) {
     console.error(err);
-    if (err instanceof TypeError || !navigator.onLine) toast(OFFLINE_MSG, 4000);
-    else toast('⚠️ Supabase respondió: ' + err.message + '. Revisá config.js y que hayas corrido el SQL.', 7000);
+    if(err instanceof TypeError||!navigator.onLine) toast(OFFLINE_MSG,4000);
+    else toast('⚠️ No se pudo completar la subida: '+err.message,7000);
   } finally {
-    uploading = false;
-    btn.classList.remove('busy');
-    renderCloud();
+    uploading=false; btn.classList.remove('busy'); renderCloud();
   }
 }
 
@@ -1744,7 +1784,18 @@ async function openShared(id) {
     sx.classList.remove('hidden');
     sx.innerHTML = e.expira ? `Link del plan Gratis · disponible hasta el <b>${fmtFecha(new Date(e.expira).getTime())}</b>` : '⭐ Ensayo de una Banda PRO';
     const d = new Date(e.fecha);
-    const temas = (e.temas || []).slice().sort((a, b) => a.n - b.n);
+    let temas = (e.temas || []).slice().sort((a, b) => a.n - b.n);
+    const privados = temas.filter(t => t.storage_path && t.storage_bucket === 'ensayos-privado');
+    if (privados.length) {
+      const access = await Cloud.storageAction({ action:'access', ensayoId:id });
+      const byPath = new Map((access.files || []).map(f => [f.path,f]));
+      temas = temas.map(t => {
+        if (!t.storage_path || t.storage_bucket !== 'ensayos-privado') return t;
+        const f = byPath.get(t.storage_path);
+        if (!f) throw new Error('No se pudo autorizar la reproducción de un tema');
+        return { ...t, url:f.signedUrl, download_url:f.downloadUrl };
+      });
+    }
     $('#sharedMeta').textContent = `${DIAS[d.getDay()]} ${d.toLocaleDateString('es-AR')} · ${fmtShort(e.duracion)} · ${temas.length} archivo${temas.length === 1 ? '' : 's'}`;
     box.innerHTML = temas.map(t => {
       const file = encodeURIComponent(`${safeFile(t.nombre)}.${/mp4|m4a|aac/.test(t.tipo || t.url) ? 'm4a' : /wav/.test(t.tipo || '') ? 'wav' : 'webm'}`);
@@ -1752,7 +1803,7 @@ async function openShared(id) {
         <div class="seg-num">${t.n === 0 ? 'ANTES DEL PRIMER TEMA' : 'TEMA ' + t.n} · ${fmtShort((t.fin || 0) - (t.inicio || 0))}</div>
         <div style="font-size:1.15rem;font-weight:800">${esc(t.nombre)}</div>
         <audio controls preload="metadata" src="${esc(t.url)}" data-n="${t.n}"></audio>
-        <a class="dl-link" href="${esc(t.url)}?download=${file}">⬇ Descargar</a>
+        <a class="dl-link" href="${esc(t.download_url || (t.url + '?download=' + file))}" download>⬇ Descargar</a>
       </div>`;
     }).join('');
     box.querySelectorAll('audio').forEach(audio => {
