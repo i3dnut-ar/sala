@@ -143,10 +143,23 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       return reply(200,{expiresIn:TTL,files},origin);
     }
 
+    if(body.action==="download_status") {
+      const id=body.ensayoId;
+      if(!validId(id)) return fail(400,"invalid_ensayo",origin);
+      const {data:ensayo,error}=await db.from("ensayos").select("id,expira,codigo_pro").eq("id",id).maybeSingle();
+      if(error||!ensayo) return fail(404,"ensayo_not_found",origin);
+      if(ensayo.expira && new Date(ensayo.expira).getTime()<Date.now()) return fail(410,"ensayo_expired",origin);
+      if(ensayo.codigo_pro) return reply(200,{used:null,remaining:null,limit:null,pro:true},origin);
+      const {data:quota,error:quotaError}=await db.from("sala_download_limits")
+        .select("downloads_used").eq("ensayo_id",id).maybeSingle();
+      if(quotaError) return fail(500,"download_quota_unavailable",origin);
+      const used=Number(quota?.downloads_used||0);
+      return reply(200,{used,remaining:Math.max(0,6-used),limit:6,pro:false},origin);
+    }
     if(body.action==="download") {
       const id=body.ensayoId;
       if(!validId(id)) return fail(400,"invalid_ensayo",origin);
-      const {data:ensayo,error}=await db.from("ensayos").select("id,temas,expira").eq("id",id).maybeSingle();
+      const {data:ensayo,error}=await db.from("ensayos").select("id,temas,expira,codigo_pro").eq("id",id).maybeSingle();
       if(error||!ensayo) return fail(404,"ensayo_not_found",origin);
       if(ensayo.expira && new Date(ensayo.expira).getTime()<Date.now()) return fail(410,"ensayo_expired",origin);
       const paths=(ensayo.temas||[]).filter((t:any)=>t.storage_path&&t.storage_bucket===BUCKET).map((t:any)=>t.storage_path);
