@@ -41,14 +41,8 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
          !Array.isArray((metadata as any).temas) || (metadata as any).temas.length!==files.length)
         return fail(400,"invalid_metadata",origin);
 
-      let total=0;
-      for(const f of files as any[]) {
-        if(!f||!validPath(f.path,id)||!allowedMime.has(f.contentType)||!Number.isInteger(f.size)||f.size<1||f.size>MAX_BYTES)
-          return fail(400,"invalid_file",origin);
-        total+=f.size;
-      }
-      if(total>MAX_FILES*MAX_BYTES) return fail(413,"payload_too_large",origin);
-
+      // Control server-side de duración declarada por tema. El plan se determina
+      // en el servidor; no se confía en el valor de plan enviado por el navegador.
       const code=typeof body.codigo_pro==="string" ? body.codigo_pro.trim().toUpperCase() : "";
       const device=typeof body.device_id==="string" ? body.device_id : "";
       let plan="free";
@@ -58,6 +52,22 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
         if(error||!data?.ok) return fail(403,"plan_not_valid",origin);
         plan="pro";
       }
+      const maxTopicSeconds=plan==="pro"?9*60:5*60;
+      const temas=(metadata as any).temas;
+      for(const tema of temas) {
+        const inicio=Number(tema?.inicio), fin=Number(tema?.fin);
+        if(!Number.isFinite(inicio)||!Number.isFinite(fin)||inicio<0||fin<=inicio||fin-inicio>maxTopicSeconds+1)
+          return fail(400,"topic_duration_limit",origin);
+      }
+
+      let total=0;
+      for(const f of files as any[]) {
+        if(!f||!validPath(f.path,id)||!allowedMime.has(f.contentType)||!Number.isInteger(f.size)||f.size<1||f.size>MAX_BYTES)
+          return fail(400,"invalid_file",origin);
+        total+=f.size;
+      }
+      if(total>MAX_FILES*MAX_BYTES) return fail(413,"payload_too_large",origin);
+
       const expected=(files as any[]).map(f=>({path:f.path,contentType:f.contentType,size:f.size}));
       const {data:session,error:sessionError}=await db.from("sala_upload_sessions").insert({
         ensayo_id:id,expected_files:expected,metadata,plan_snapshot:plan
@@ -91,9 +101,13 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
         if(Number((data as any).size||0)!==f.size) return fail(409,"file_size_mismatch",origin);
       }
       const m=session.metadata as any;
+      const maxTopicSeconds=session.plan_snapshot==="pro"?9*60:5*60;
       const temas=m.temas.map((t:any)=> {
         const f=(session.expected_files as any[]).find(x=>x.path===t.storage_path);
         if(!f) throw new Error("metadata_file_mismatch");
+        const duration=Number(t.fin)-Number(t.inicio);
+        if(!Number.isFinite(duration)||duration<=0||duration>maxTopicSeconds+1)
+          throw new Error("topic_duration_limit");
         return {...t,storage_bucket:BUCKET};
       });
       const {data:existing}=await db.from("ensayos").select("id").eq("id",session.ensayo_id).maybeSingle();
