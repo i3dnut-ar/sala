@@ -4,7 +4,8 @@ import { withSupabase } from "npm:@supabase/server@1";
 import { parseBlob } from "npm:music-metadata@13.6.4";
 
 const BUCKET = "ensayos-privado";
-const MAX_BYTES = 50 * 1024 * 1024;
+const MAX_BYTES = 25 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 250 * 1024 * 1024;
 const MAX_FILES = 60;
 const SESSION_LIMIT_FREE = 90 * 60;
 const SESSION_LIMIT_PRO = 150 * 60;
@@ -53,7 +54,7 @@ function validateSessionMetadata(metadata: any, files: any[], plan: string) {
     const fin = Number(tema?.fin);
     const path = tema?.storage_path;
     if (!Number.isFinite(inicio) || !Number.isFinite(fin) ||
-        inicio < 0 || fin <= inicio || fin - inicio > maxTopicSeconds)
+        inicio < 0 || fin <= inicio || fin - inicio > maxTopicSeconds + 3)
       return "topic_duration_limit";
     if (typeof path !== "string" || paths.has(path) ||
         !files.some((file: any) => file?.path === path))
@@ -164,7 +165,7 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
           return fail(400,"invalid_file",origin);
         total+=f.size;
       }
-      if(total>MAX_FILES*MAX_BYTES) return fail(413,"payload_too_large",origin);
+      if(total>MAX_TOTAL_BYTES) return fail(413,"payload_too_large",origin);
 
       const expected=(files as any[]).map(f=>({path:f.path,contentType:f.contentType,size:f.size}));
       const {data:session,error:sessionError}=await db.from("sala_upload_sessions").insert({
