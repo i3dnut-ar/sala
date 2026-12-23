@@ -1637,7 +1637,9 @@ const Rec = {
     if (this._finishing || (this.state !== 'recording' && this.state !== 'paused')) return;
     this._finishing = true;
     const wasRecording = this.state === 'recording';
-    let t = this.elapsed();
+    // El cierre puede dispararse hasta 100 ms después del tick del límite.
+    // El tiempo declarado nunca debe superar el máximo del plan.
+    let t = Math.min(this.elapsed(), this.totalLimit());
     clearInterval(this.autoTimer);
 
     // 🤖 Si hay un tema sonando: esperamos los 6 s de demora para no perder el final
