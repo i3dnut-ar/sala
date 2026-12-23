@@ -1393,7 +1393,7 @@ const Rec = {
 
   /** Segundos efectivamente grabados (sin contar pausas) */
   elapsed() { return (this.accMs + (this.state === 'recording' ? performance.now() - this.startedAt : 0)) / 1000; },
-  topicLimit() { return Plan.isPro() ? TOPIC_LIMIT_PRO : TOPIC_LIMIT_FREE; },
+  topicLimit() { return this.session?.plan === 'pro' ? TOPIC_LIMIT_PRO : TOPIC_LIMIT_FREE; },
   totalLimit() { return this.session?.plan === 'pro' ? SESSION_LIMIT_PRO : SESSION_LIMIT_FREE; },
 
   /** Cierra un tema al alcanzar su límite y conserva el resto del ensayo. */
