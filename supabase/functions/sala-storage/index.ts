@@ -57,6 +57,7 @@ function validateSessionMetadata(metadata: any, files: any[], plan: string) {
     if (typeof path !== "string" || paths.has(path) ||
         !files.some((file: any) => file?.path === path))
       return "metadata_file_mismatch";
+    paths.add(path);
     if (inicio + 0.001 < previousStart) return "invalid_timeline";
     previousStart = inicio;
     maxEnd = Math.max(maxEnd, fin);
