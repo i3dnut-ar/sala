@@ -1656,7 +1656,9 @@ const Rec = {
           t = Math.min(this.totalLimit(), this.elapsed());
         }
       }
-      autoTail.seg.endSec = Math.max(autoTail.seg.startSec + 1, t);
+      // En modo automático, startSec incluye 6 s de pre-buffer: descontarlos
+      // mantiene el intervalo declarado alineado con los bytes realmente grabados.
+      autoTail.seg.endSec = Math.max(autoTail.seg.startSec + 1, t - AUTO.DELAY);
       if (!autoTail.discard) { this.kept++; this.session.marks.push(Math.round(autoTail.seg.startSec * 100) / 100); }
     }
 
