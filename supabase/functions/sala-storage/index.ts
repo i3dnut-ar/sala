@@ -22,6 +22,54 @@ const validId = (s: unknown): s is string => typeof s==="string" && /^[A-Za-z0-9
 const validPath = (s: unknown, id: string) => typeof s==="string" && s.startsWith(id+"/") && !s.includes("..") && /^[A-Za-z0-9]{16}\/[0-9]{2,3}-[a-z0-9-]{1,40}\.(m4a|ogg|webm|wav)$/.test(s);
 const allowedMime = new Set(["audio/mp4","audio/x-m4a","audio/aac","audio/webm","audio/ogg","audio/wav","audio/mpeg"]);
 
+/**
+ * Comprueba coherencia entre la duración total declarada, la línea temporal
+ * de los temas y los archivos que se van a subir. Se ejecuta en prepare y
+ * finalize; el plan usado siempre proviene del snapshot del servidor.
+ *
+ * Nota: el navegador graba offline y sube al terminar. Sin decodificar el
+ * audio en el servidor no es posible demostrar criptográficamente cuánto
+ * duró la captura real; esta validación evita metadatos inconsistentes,
+ * duraciones omitidas y límites superados en el flujo normal.
+ */
+function validateSessionMetadata(metadata: any, files: any[], plan: string) {
+  const maxTopicSeconds = plan === "pro" ? 9 * 60 : 5 * 60;
+  const maxSessionSeconds = plan === "pro" ? SESSION_LIMIT_PRO : SESSION_LIMIT_FREE;
+  const declaredDuration = Number(metadata?.duracion);
+  const temas = metadata?.temas;
+
+  if (!Number.isFinite(declaredDuration) || declaredDuration <= 0 ||
+      declaredDuration > maxSessionSeconds) return "session_duration_limit";
+  if (!Array.isArray(temas) || temas.length !== files.length || !files.length)
+    return "invalid_metadata";
+
+  const paths = new Set<string>();
+  let previousStart = -1;
+  let maxEnd = 0;
+
+  for (const tema of temas) {
+    const inicio = Number(tema?.inicio);
+    const fin = Number(tema?.fin);
+    const path = tema?.storage_path;
+    if (!Number.isFinite(inicio) || !Number.isFinite(fin) ||
+        inicio < 0 || fin <= inicio || fin - inicio > maxTopicSeconds + 8)
+      return "topic_duration_limit";
+    if (typeof path !== "string" || paths.has(path) ||
+        !files.some((file: any) => file?.path === path))
+      return "metadata_file_mismatch";
+    if (inicio + 0.001 < previousStart) return "invalid_timeline";
+    previousStart = inicio;
+    maxEnd = Math.max(maxEnd, fin);
+  }
+
+  // Los cortes pueden tener una pequeña diferencia por el cierre asíncrono
+  // de MediaRecorder. No se acepta que un tema termine mucho después del total.
+  if (maxEnd > declaredDuration + 8 || maxEnd > maxSessionSeconds + 8)
+    return "session_duration_mismatch";
+  if (paths.size !== files.length) return "metadata_file_mismatch";
+  return null;
+}
+
 Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, ctx) => {
   const origin = req.headers.get("origin");
   if (req.method==="OPTIONS") return new Response("ok",{headers:cors(origin)});
@@ -39,12 +87,10 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       const id=body.ensayoId, files=body.files, metadata=body.metadata;
       if(!validId(id)||!Array.isArray(files)||files.length<1||files.length>MAX_FILES||
          !metadata||typeof metadata!=="object"||Array.isArray(metadata)) return fail(400,"invalid_request",origin);
-      if(typeof (metadata as any).nombre!=="string" || !(metadata as any).nombre.trim() ||
-         !Array.isArray((metadata as any).temas) || (metadata as any).temas.length!==files.length)
+      if(typeof (metadata as any).nombre!=="string" || !(metadata as any).nombre.trim())
         return fail(400,"invalid_metadata",origin);
 
-      // Control server-side de duración declarada por tema. El plan se determina
-      // en el servidor; no se confía en el valor de plan enviado por el navegador.
+      // El plan se determina en el servidor; no se confía en el navegador.
       const code=typeof body.codigo_pro==="string" ? body.codigo_pro.trim().toUpperCase() : "";
       const device=typeof body.device_id==="string" ? body.device_id : "";
       let plan="free";
@@ -54,17 +100,8 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
         if(error||!data?.ok) return fail(403,"plan_not_valid",origin);
         plan="pro";
       }
-      const maxTopicSeconds=plan==="pro"?9*60:5*60;
-      const maxSessionSeconds=plan==="pro"?SESSION_LIMIT_PRO:SESSION_LIMIT_FREE;
-      const declaredDuration=Number((metadata as any).duracion);
-      if(!Number.isFinite(declaredDuration)||declaredDuration<=0||declaredDuration>maxSessionSeconds)
-        return fail(400,"session_duration_limit",origin);
-      const temas=(metadata as any).temas;
-      for(const tema of temas) {
-        const inicio=Number(tema?.inicio), fin=Number(tema?.fin);
-        if(!Number.isFinite(inicio)||!Number.isFinite(fin)||inicio<0||fin<=inicio||fin-inicio>maxTopicSeconds+8)
-          return fail(400,"topic_duration_limit",origin);
-      }
+      const metadataError=validateSessionMetadata(metadata,files as any[],plan);
+      if(metadataError) return fail(400,metadataError,origin);
 
       let total=0;
       for(const f of files as any[]) {
@@ -108,19 +145,9 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
         if(Number((data as any).size||0)!==f.size) return fail(409,"file_size_mismatch",origin);
       }
       const m=session.metadata as any;
-      const maxTopicSeconds=session.plan_snapshot==="pro"?9*60:5*60;
-      const maxSessionSeconds=session.plan_snapshot==="pro"?SESSION_LIMIT_PRO:SESSION_LIMIT_FREE;
-      const declaredDuration=Number(m.duracion);
-      if(!Number.isFinite(declaredDuration)||declaredDuration<=0||declaredDuration>maxSessionSeconds)
-        return fail(400,"session_duration_limit",origin);
-      const temas=m.temas.map((t:any)=> {
-        const f=(session.expected_files as any[]).find(x=>x.path===t.storage_path);
-        if(!f) throw new Error("metadata_file_mismatch");
-        const duration=Number(t.fin)-Number(t.inicio);
-        if(!Number.isFinite(duration)||duration<=0||duration>maxTopicSeconds+8)
-          throw new Error("topic_duration_limit");
-        return {...t,storage_bucket:BUCKET};
-      });
+      const metadataError=validateSessionMetadata(m,session.expected_files as any[],session.plan_snapshot);
+      if(metadataError) return fail(400,metadataError,origin);
+      const temas=m.temas.map((t:any)=>({...t,storage_bucket:BUCKET}));
       const {data:existing}=await db.from("ensayos").select("id").eq("id",session.ensayo_id).maybeSingle();
       if(!existing) {
         const {error:insertError}=await db.from("ensayos").insert({
