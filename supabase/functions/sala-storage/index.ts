@@ -13,7 +13,7 @@ const TTL = 600;
 const ORIGINS = new Set(["https://i3dnut-ar.github.io", "https://i3dnut.netlify.app"]);
 const cors = (origin: string | null) => ({
   "Access-Control-Allow-Origin": origin && ORIGINS.has(origin) ? origin : "https://i3dnut-ar.github.io",
-  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
+  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type, x-sala-cleanup-token",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
 });
