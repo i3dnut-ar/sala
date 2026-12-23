@@ -4,7 +4,7 @@ import { withSupabase } from "npm:@supabase/server@1";
 import { parseBlob } from "npm:music-metadata@13.6.4";
 
 const BUCKET = "ensayos-privado";
-const MAX_BYTES = 25 * 1024 * 1024;
+const MAX_BYTES = 50 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 250 * 1024 * 1024;
 const MAX_FILES = 60;
 const SESSION_LIMIT_FREE = 90 * 60;
