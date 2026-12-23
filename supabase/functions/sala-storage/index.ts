@@ -139,6 +139,38 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
   try { body=await req.json(); } catch { return fail(400,"invalid_json",origin); }
 
   try {
+    if(body.action==="cleanup") {
+      const suppliedToken=req.headers.get("x-sala-cleanup-token") || "";
+      if(!suppliedToken || suppliedToken.length<32) return fail(401,"cleanup_unauthorized",origin);
+      const {data:guard,error:guardError}=await db.from("sala_cleanup_guard")
+        .select("token_hash").eq("id",1).maybeSingle();
+      if(guardError || !guard?.token_hash) return fail(503,"cleanup_not_configured",origin);
+      const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(suppliedToken));
+      const suppliedHash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");
+      if(suppliedHash!==guard.token_hash) return fail(401,"cleanup_unauthorized",origin);
+
+      const {data:expired,error:expiredError}=await db.from("ensayos")
+        .select("id,temas").not("expira","is",null).lte("expira",new Date().toISOString())
+        .order("expira",{ascending:true}).limit(100);
+      if(expiredError) return fail(500,"cleanup_lookup_failed",origin);
+
+      const paths:string[]=[];
+      for(const ensayo of (expired||[]) as any[]) {
+        for(const tema of (Array.isArray(ensayo.temas)?ensayo.temas:[])) {
+          const path=tema?.storage_path;
+          if(tema?.storage_bucket===BUCKET && validId(ensayo.id) && validPath(path,ensayo.id)) paths.push(path);
+        }
+      }
+      let removed=0;
+      for(let i=0;i<paths.length;i+=1000) {
+        const batch=paths.slice(i,i+1000);
+        const {error}=await db.storage.from(BUCKET).remove(batch);
+        if(error) return fail(500,"cleanup_storage_failed",origin);
+        removed+=batch.length;
+      }
+      return reply(200,{ok:true,expiredEnsayos:expired?.length||0,removedObjects:removed},origin);
+    }
+
     if(body.action==="prepare") {
       const id=body.ensayoId, files=body.files, metadata=body.metadata;
       if(!validId(id)||!Array.isArray(files)||files.length<1||files.length>MAX_FILES||
