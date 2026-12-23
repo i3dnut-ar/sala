@@ -1353,8 +1353,8 @@ const extFor = (mime) => /mp4|aac|m4a/.test(mime) ? 'm4a' : /ogg/.test(mime) ? '
    - 15 s seguidos por debajo del umbral = fin del tema (charla entre canciones).
    - Fragmentos con menos de 30 s de música se descartan solos (afinaciones, charlas). */
 const AUTO = { DELAY: 6, START: 4, END: 15, MIN: 30 };
-// Límites por tema: Gratis 5 min, Banda PRO 9 min.
-const TOPIC_LIMIT_FREE = 5 * 60;
+// Límites por tema: Gratis 7 min (decisión confirmada), Banda PRO 9 min.
+const TOPIC_LIMIT_FREE = 7 * 60;
 const TOPIC_LIMIT_PRO = 9 * 60;
 // Límite total inicial por ensayo: Gratis 90 min / PRO 150 min.
 const SESSION_LIMIT_FREE = 90 * 60;
@@ -1389,7 +1389,7 @@ const Rec = {
   closing: [],          // grabadores de temas que se están cerrando (solape)
   nextIndex: 0,         // número del próximo tema
   accMs: 0, startedAt: 0, tick: null, autoTimer: null, wakeLock: null, mime: '',
-  hist: [], raw: [], loudSince: null, quietSince: null, kept: 0, _totalWarning: null, _totalFinishing: false,
+  hist: [], raw: [], loudSince: null, quietSince: null, kept: 0, _totalWarning: null, _totalFinishing: false, _finishing: false,
 
   /** Segundos efectivamente grabados (sin contar pausas) */
   elapsed() { return (this.accMs + (this.state === 'recording' ? performance.now() - this.startedAt : 0)) / 1000; },
@@ -1436,7 +1436,7 @@ const Rec = {
     await DB.put('sessions', this.session);
 
     this.accMs = 0; this.startedAt = performance.now(); this.state = 'recording';
-    this._totalWarning = null; this._totalFinishing = false;
+    this._totalWarning = null; this._totalFinishing = false; this._finishing = false;
     this.closing = []; this.kept = 0; this.resetAuto();
     if (this.mode === 'manual') {
       AudioEngine.setDelay(0);
@@ -1634,9 +1634,10 @@ const Rec = {
   },
 
   async finish() {
-    if (this.state !== 'recording' && this.state !== 'paused') return;
+    if (this._finishing || (this.state !== 'recording' && this.state !== 'paused')) return;
+    this._finishing = true;
     const wasRecording = this.state === 'recording';
-    const t = this.elapsed();
+    let t = this.elapsed();
     clearInterval(this.autoTimer);
 
     // 🤖 Si hay un tema sonando: esperamos los 6 s de demora para no perder el final
@@ -1644,12 +1645,18 @@ const Rec = {
     if (this.mode === 'auto' && this.cur) {
       autoTail = this.cur; this.cur = null;
       const music = (this.quietSince ?? t) - autoTail.musicStart;
-      autoTail.seg.endSec = Math.max(autoTail.seg.startSec + 1, t);
       autoTail.discard = music < AUTO.MIN;
       if (wasRecording && !autoTail.discard) {
-        overlay('Guardando los últimos segundos…');
-        await new Promise(r => setTimeout(r, AUTO.DELAY * 1000));
+        // El cierre automático conserva hasta 6 s de cola, pero nunca supera
+        // el límite total del plan. El tiempo extra se incluye en la duración.
+        const tailMs = Math.min(AUTO.DELAY * 1000, Math.max(0, (this.totalLimit() - t) * 1000));
+        if (tailMs > 0) {
+          overlay('Guardando los últimos segundos…');
+          await new Promise(r => setTimeout(r, tailMs));
+          t = Math.min(this.totalLimit(), this.elapsed());
+        }
       }
+      autoTail.seg.endSec = Math.max(autoTail.seg.startSec + 1, t);
       if (!autoTail.discard) { this.kept++; this.session.marks.push(Math.round(autoTail.seg.startSec * 100) / 100); }
     }
 
