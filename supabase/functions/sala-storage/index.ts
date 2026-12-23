@@ -1,6 +1,7 @@
 // i3dNut SALA — autorización de Storage privado.
 // Desplegar únicamente en un proyecto Supabase de prueba después de revisar secrets.
 import { withSupabase } from "npm:@supabase/server@1";
+import { parseBlob } from "npm:music-metadata@13.6.4";
 
 const BUCKET = "ensayos-privado";
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -68,6 +69,59 @@ function validateSessionMetadata(metadata: any, files: any[], plan: string) {
   if (maxEnd > declaredDuration + 2 || maxEnd > maxSessionSeconds + 2)
     return "session_duration_mismatch";
   if (paths.size !== files.length) return "metadata_file_mismatch";
+  return null;
+}
+
+/**
+ * Comprueba la duración que se puede extraer del contenido multimedia recibido.
+ * No confía en los segundos declarados por el cliente. Se ejecuta sólo en
+ * finalize, después de verificar que todos los objetos existen y tienen el
+ * tamaño esperado. El parser inspecciona el contenedor; no decodifica el audio
+ * ni ofrece una prueba criptográfica contra archivos deliberadamente reescritos.
+ */
+async function validateUploadedAudioDurations(db: any, files: any[], metadata: any, plan: string) {
+  const maxTopicSeconds = plan === "pro" ? 9 * 60 : 5 * 60;
+  const maxSessionSeconds = plan === "pro" ? SESSION_LIMIT_PRO : SESSION_LIMIT_FREE;
+  const declaredDuration = Number(metadata?.duracion);
+  const topics = new Map<string, any>(
+    (metadata?.temas || []).map((topic: any) => [topic?.storage_path, topic])
+  );
+  let actualTotal = 0;
+
+  for (const file of files) {
+    const topic = topics.get(file.path);
+    if (!topic) return "metadata_file_mismatch";
+
+    const { data, error } = await db.storage.from(BUCKET).download(file.path);
+    if (error || !data || Number(data.size) !== Number(file.size))
+      return "audio_unreadable";
+
+    try {
+      const parsed = await parseBlob(data, { duration: true });
+      const actual = Number(parsed?.format?.duration);
+      if (!Number.isFinite(actual) || actual <= 0)
+        return "audio_duration_unverifiable";
+
+      const declaredTopic = Number(topic.fin) - Number(topic.inicio);
+      // Hasta 3 s para redondeo, cierre asíncrono y bloques finales de MediaRecorder.
+      if (actual > maxTopicSeconds + 3)
+        return "audio_topic_duration_limit";
+      if (Math.abs(actual - declaredTopic) > 3)
+        return "audio_duration_mismatch";
+
+      actualTotal += actual;
+    } catch (_error) {
+      return "audio_duration_unverifiable";
+    }
+  }
+
+  // La suma del audio real no puede exceder el máximo del plan ni la duración
+  // total declarada. La tolerancia contempla el pequeño solape al cortar temas.
+  const tolerance = 3 * files.length;
+  if (actualTotal > maxSessionSeconds + tolerance)
+    return "audio_session_duration_limit";
+  if (actualTotal > declaredDuration + tolerance)
+    return "audio_session_duration_mismatch";
   return null;
 }
 
@@ -148,6 +202,10 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       const m=session.metadata as any;
       const metadataError=validateSessionMetadata(m,session.expected_files as any[],session.plan_snapshot);
       if(metadataError) return fail(400,metadataError,origin);
+      const audioDurationError=await validateUploadedAudioDurations(
+        db, session.expected_files as any[], m, session.plan_snapshot
+      );
+      if(audioDurationError) return fail(400,audioDurationError,origin);
       const temas=m.temas.map((t:any)=>({...t,storage_bucket:BUCKET}));
       const {data:existing}=await db.from("ensayos").select("id").eq("id",session.ensayo_id).maybeSingle();
       if(!existing) {
