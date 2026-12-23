@@ -52,7 +52,7 @@ function validateSessionMetadata(metadata: any, files: any[], plan: string) {
     const fin = Number(tema?.fin);
     const path = tema?.storage_path;
     if (!Number.isFinite(inicio) || !Number.isFinite(fin) ||
-        inicio < 0 || fin <= inicio || fin - inicio > maxTopicSeconds + 2)
+        inicio < 0 || fin <= inicio || fin - inicio > maxTopicSeconds)
       return "topic_duration_limit";
     if (typeof path !== "string" || paths.has(path) ||
         !files.some((file: any) => file?.path === path))
