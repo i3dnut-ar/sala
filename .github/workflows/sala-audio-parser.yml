@@ -1,0 +1,51 @@
+name: SALA audio parser validation
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/sala-storage/**"
+      - ".github/workflows/sala-audio-parser.yml"
+  push:
+    branches:
+      - "feature/pro-total-session-limit-150m"
+    paths:
+      - "supabase/functions/sala-storage/**"
+      - ".github/workflows/sala-audio-parser.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  parser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check the complete Edge Function
+        run: deno check supabase/functions/sala-storage/index.ts
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Generate real M4A and WebM audio fixtures
+        run: |
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "sine=frequency=1000:duration=2" -c:a aac -b:a 128k -movflags +faststart /tmp/parser-test.m4a
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "sine=frequency=440:duration=2" -c:a libopus -b:a 96k /tmp/parser-test.webm
+      - name: Test the exact pinned parser used by sala-storage
+        run: |
+          deno eval --allow-read '
+            import { parseBlob } from "npm:music-metadata@13.6.4";
+            for (const [path, type] of [["/tmp/parser-test.m4a", "audio/mp4"], ["/tmp/parser-test.webm", "audio/webm"]]) {
+              const bytes = await Deno.readFile(path);
+              const blob = new Blob([bytes], { type });
+              const parsed = await parseBlob(blob, { duration: true });
+              const duration = Number(parsed?.format?.duration);
+              if (!Number.isFinite(duration) || duration < 1.8 || duration > 2.5) {
+                throw new Error(`Invalid duration for ${path}: ${duration}`);
+              }
+              console.log(`PASS ${path}: ${duration.toFixed(3)} seconds`);
+            }
+          '

@@ -1,15 +1,19 @@
 // i3dNut SALA — autorización de Storage privado.
 // Desplegar únicamente en un proyecto Supabase de prueba después de revisar secrets.
 import { withSupabase } from "npm:@supabase/server@1";
+import { parseBlob } from "npm:music-metadata@13.6.4";
 
 const BUCKET = "ensayos-privado";
 const MAX_BYTES = 50 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 250 * 1024 * 1024;
 const MAX_FILES = 60;
+const SESSION_LIMIT_FREE = 90 * 60;
+const SESSION_LIMIT_PRO = 150 * 60;
 const TTL = 600;
 const ORIGINS = new Set(["https://i3dnut-ar.github.io", "https://i3dnut.netlify.app"]);
 const cors = (origin: string | null) => ({
   "Access-Control-Allow-Origin": origin && ORIGINS.has(origin) ? origin : "https://i3dnut-ar.github.io",
-  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
+  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type, x-sala-cleanup-token",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
 });
@@ -19,6 +23,108 @@ const fail = (status: number, error: string, origin: string | null) => reply(sta
 const validId = (s: unknown): s is string => typeof s==="string" && /^[A-Za-z0-9]{16}$/.test(s);
 const validPath = (s: unknown, id: string) => typeof s==="string" && s.startsWith(id+"/") && !s.includes("..") && /^[A-Za-z0-9]{16}\/[0-9]{2,3}-[a-z0-9-]{1,40}\.(m4a|ogg|webm|wav)$/.test(s);
 const allowedMime = new Set(["audio/mp4","audio/x-m4a","audio/aac","audio/webm","audio/ogg","audio/wav","audio/mpeg"]);
+
+/**
+ * Comprueba coherencia entre la duración total declarada, la línea temporal
+ * de los temas y los archivos que se van a subir. Se ejecuta en prepare y
+ * finalize; el plan usado siempre proviene del snapshot del servidor.
+ *
+ * Nota: el navegador graba offline y sube al terminar. Sin decodificar el
+ * audio en el servidor no es posible demostrar criptográficamente cuánto
+ * duró la captura real; esta validación evita metadatos inconsistentes,
+ * duraciones omitidas y límites superados en el flujo normal.
+ */
+function validateSessionMetadata(metadata: any, files: any[], plan: string) {
+  const maxTopicSeconds = plan === "pro" ? 9 * 60 : 7 * 60;
+  const maxSessionSeconds = plan === "pro" ? SESSION_LIMIT_PRO : SESSION_LIMIT_FREE;
+  const declaredDuration = Number(metadata?.duracion);
+  const temas = metadata?.temas;
+
+  if (!Number.isFinite(declaredDuration) || declaredDuration <= 0 ||
+      declaredDuration > maxSessionSeconds) return "session_duration_limit";
+  if (!Array.isArray(temas) || temas.length !== files.length || !files.length)
+    return "invalid_metadata";
+
+  const paths = new Set<string>();
+  let previousStart = -1;
+  let maxEnd = 0;
+
+  for (const tema of temas) {
+    const inicio = Number(tema?.inicio);
+    const fin = Number(tema?.fin);
+    const path = tema?.storage_path;
+    if (!Number.isFinite(inicio) || !Number.isFinite(fin) ||
+        inicio < 0 || fin <= inicio || fin - inicio > maxTopicSeconds + 3)
+      return "topic_duration_limit";
+    if (typeof path !== "string" || paths.has(path) ||
+        !files.some((file: any) => file?.path === path))
+      return "metadata_file_mismatch";
+    paths.add(path);
+    if (inicio + 0.001 < previousStart) return "invalid_timeline";
+    previousStart = inicio;
+    maxEnd = Math.max(maxEnd, fin);
+  }
+
+  // Los cortes pueden tener una pequeña diferencia por el cierre asíncrono
+  // de MediaRecorder. No se acepta que un tema termine mucho después del total.
+  if (maxEnd > declaredDuration + 2 || maxEnd > maxSessionSeconds + 2)
+    return "session_duration_mismatch";
+  if (paths.size !== files.length) return "metadata_file_mismatch";
+  return null;
+}
+
+/**
+ * Comprueba la duración que se puede extraer del contenido multimedia recibido.
+ * No confía en los segundos declarados por el cliente. Se ejecuta sólo en
+ * finalize, después de verificar que todos los objetos existen y tienen el
+ * tamaño esperado. El parser inspecciona el contenedor; no decodifica el audio
+ * ni ofrece una prueba criptográfica contra archivos deliberadamente reescritos.
+ */
+async function validateUploadedAudioDurations(db: any, files: any[], metadata: any, plan: string) {
+  const maxTopicSeconds = plan === "pro" ? 9 * 60 : 7 * 60;
+  const maxSessionSeconds = plan === "pro" ? SESSION_LIMIT_PRO : SESSION_LIMIT_FREE;
+  const declaredDuration = Number(metadata?.duracion);
+  const topics = new Map<string, any>(
+    (metadata?.temas || []).map((topic: any) => [topic?.storage_path, topic])
+  );
+  let actualTotal = 0;
+
+  for (const file of files) {
+    const topic = topics.get(file.path);
+    if (!topic) return "metadata_file_mismatch";
+
+    const { data, error } = await db.storage.from(BUCKET).download(file.path);
+    if (error || !data || Number(data.size) !== Number(file.size))
+      return "audio_unreadable";
+
+    try {
+      const parsed = await parseBlob(data, { duration: true });
+      const actual = Number(parsed?.format?.duration);
+      if (!Number.isFinite(actual) || actual <= 0)
+        return "audio_duration_unverifiable";
+
+      const declaredTopic = Number(topic.fin) - Number(topic.inicio);
+      // Hasta 3 s para redondeo, cierre asíncrono y bloques finales de MediaRecorder.
+      if (actual > maxTopicSeconds + 3)
+        return "audio_topic_duration_limit";
+      if (Math.abs(actual - declaredTopic) > 3)
+        return "audio_duration_mismatch";
+
+      actualTotal += actual;
+    } catch (_error) {
+      return "audio_duration_unverifiable";
+    }
+  }
+
+  // La suma del audio real no puede exceder el máximo del plan ni la duración
+  // total declarada. La tolerancia contempla el pequeño solape al cortar temas.
+  const tolerance = 3 * files.length;
+  if (actualTotal > maxSessionSeconds + tolerance)
+    return "audio_session_duration_limit";
+  if (actualTotal > declaredDuration + tolerance)
+    return "audio_session_duration_mismatch";
+  return null;
+}
 
 Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, ctx) => {
   const origin = req.headers.get("origin");
@@ -33,16 +139,46 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
   try { body=await req.json(); } catch { return fail(400,"invalid_json",origin); }
 
   try {
+    if(body.action==="cleanup") {
+      const suppliedToken=req.headers.get("x-sala-cleanup-token") || "";
+      if(!suppliedToken || suppliedToken.length<32) return fail(401,"cleanup_unauthorized",origin);
+      const {data:guard,error:guardError}=await db.from("sala_cleanup_guard")
+        .select("token_hash").eq("id",1).maybeSingle();
+      if(guardError || !guard?.token_hash) return fail(503,"cleanup_not_configured",origin);
+      const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(suppliedToken));
+      const suppliedHash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");
+      if(suppliedHash!==guard.token_hash) return fail(401,"cleanup_unauthorized",origin);
+
+      const {data:expired,error:expiredError}=await db.from("ensayos")
+        .select("id,temas").not("expira","is",null).lte("expira",new Date().toISOString())
+        .order("expira",{ascending:true}).limit(100);
+      if(expiredError) return fail(500,"cleanup_lookup_failed",origin);
+
+      const paths:string[]=[];
+      for(const ensayo of (expired||[]) as any[]) {
+        for(const tema of (Array.isArray(ensayo.temas)?ensayo.temas:[])) {
+          const path=tema?.storage_path;
+          if(tema?.storage_bucket===BUCKET && validId(ensayo.id) && validPath(path,ensayo.id)) paths.push(path);
+        }
+      }
+      let removed=0;
+      for(let i=0;i<paths.length;i+=1000) {
+        const batch=paths.slice(i,i+1000);
+        const {error}=await db.storage.from(BUCKET).remove(batch);
+        if(error) return fail(500,"cleanup_storage_failed",origin);
+        removed+=batch.length;
+      }
+      return reply(200,{ok:true,expiredEnsayos:expired?.length||0,removedObjects:removed},origin);
+    }
+
     if(body.action==="prepare") {
       const id=body.ensayoId, files=body.files, metadata=body.metadata;
       if(!validId(id)||!Array.isArray(files)||files.length<1||files.length>MAX_FILES||
          !metadata||typeof metadata!=="object"||Array.isArray(metadata)) return fail(400,"invalid_request",origin);
-      if(typeof (metadata as any).nombre!=="string" || !(metadata as any).nombre.trim() ||
-         !Array.isArray((metadata as any).temas) || (metadata as any).temas.length!==files.length)
+      if(typeof (metadata as any).nombre!=="string" || !(metadata as any).nombre.trim())
         return fail(400,"invalid_metadata",origin);
 
-      // Control server-side de duración declarada por tema. El plan se determina
-      // en el servidor; no se confía en el valor de plan enviado por el navegador.
+      // El plan se determina en el servidor; no se confía en el navegador.
       const code=typeof body.codigo_pro==="string" ? body.codigo_pro.trim().toUpperCase() : "";
       const device=typeof body.device_id==="string" ? body.device_id : "";
       let plan="free";
@@ -52,13 +188,8 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
         if(error||!data?.ok) return fail(403,"plan_not_valid",origin);
         plan="pro";
       }
-      const maxTopicSeconds=plan==="pro"?9*60:5*60;
-      const temas=(metadata as any).temas;
-      for(const tema of temas) {
-        const inicio=Number(tema?.inicio), fin=Number(tema?.fin);
-        if(!Number.isFinite(inicio)||!Number.isFinite(fin)||inicio<0||fin<=inicio||fin-inicio>maxTopicSeconds+8)
-          return fail(400,"topic_duration_limit",origin);
-      }
+      const metadataError=validateSessionMetadata(metadata,files as any[],plan);
+      if(metadataError) return fail(400,metadataError,origin);
 
       let total=0;
       for(const f of files as any[]) {
@@ -66,7 +197,7 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
           return fail(400,"invalid_file",origin);
         total+=f.size;
       }
-      if(total>MAX_FILES*MAX_BYTES) return fail(413,"payload_too_large",origin);
+      if(total>MAX_TOTAL_BYTES) return fail(413,"payload_too_large",origin);
 
       const expected=(files as any[]).map(f=>({path:f.path,contentType:f.contentType,size:f.size}));
       const {data:session,error:sessionError}=await db.from("sala_upload_sessions").insert({
@@ -102,25 +233,23 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
         if(Number((data as any).size||0)!==f.size) return fail(409,"file_size_mismatch",origin);
       }
       const m=session.metadata as any;
-      const maxTopicSeconds=session.plan_snapshot==="pro"?9*60:5*60;
-      const temas=m.temas.map((t:any)=> {
-        const f=(session.expected_files as any[]).find(x=>x.path===t.storage_path);
-        if(!f) throw new Error("metadata_file_mismatch");
-        const duration=Number(t.fin)-Number(t.inicio);
-        if(!Number.isFinite(duration)||duration<=0||duration>maxTopicSeconds+8)
-          throw new Error("topic_duration_limit");
-        return {...t,storage_bucket:BUCKET};
-      });
+      const metadataError=validateSessionMetadata(m,session.expected_files as any[],session.plan_snapshot);
+      if(metadataError) return fail(400,metadataError,origin);
+      const audioDurationError=await validateUploadedAudioDurations(
+        db, session.expected_files as any[], m, session.plan_snapshot
+      );
+      if(audioDurationError) return fail(400,audioDurationError,origin);
+      const temas=m.temas.map((t:any)=>({...t,storage_bucket:BUCKET}));
       const {data:existing}=await db.from("ensayos").select("id").eq("id",session.ensayo_id).maybeSingle();
       if(!existing) {
         const {error:insertError}=await db.from("ensayos").insert({
           id:session.ensayo_id,nombre:String(m.nombre).slice(0,120),fecha:m.fecha,
           duracion:Number(m.duracion)||0,temas,
           codigo_pro:session.plan_snapshot==="pro"?m.codigo_pro:null,
-          // La vigencia se aplica en servidor: Gratis 7 días; PRO sin vencimiento.
+          // La vigencia se aplica en servidor: Gratis 48 horas; PRO sin vencimiento.
           expira:session.plan_snapshot==="pro"
             ? null
-            : new Date(Date.now()+7*24*60*60*1000).toISOString()
+            : new Date(Date.now()+48*60*60*1000).toISOString()
         });
         if(insertError) return fail(500,"ensayo_finalize_failed",origin);
       }

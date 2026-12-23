@@ -141,6 +141,8 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
 .hint { text-align: center; color: var(--muted); font-size: .9rem; margin: 0; }
 
 /* ---------- Grabando ---------- */
+.total-limit { text-align:center; color:var(--muted); font-size:.9rem; font-weight:700; }
+.total-limit b { color:var(--secondary); font-variant-numeric:tabular-nums; }
 .rec-status { display: flex; justify-content: center; align-items: center; gap: 10px; font-weight: 900; letter-spacing: .15em; color: var(--primary); }
 .live-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--primary); animation: blink 1s infinite; }
 .paused .live-dot { animation: none; opacity: .4; }
@@ -866,6 +868,7 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
     <div class="rec-status"><span class="live-dot"></span><span id="recState">GRABANDO</span></div>
     <div id="slotAvatarRec"></div>
     <div id="clock" class="clock">00:00:00</div>
+    <div id="totalLimit" class="total-limit" aria-live="polite">Tiempo restante del ensayo: <b id="totalLimitRemaining">01:30:00</b> · máximo <span id="totalLimitMax">01:30:00</span></div>
     <div class="now-song">Ahora: <b id="currentSong">Previa</b> · <span id="markCount">0</span> temas marcados</div>
     <button id="btnMark" class="mark-btn">MARCAR<br>NUEVO TEMA<small>La grabación no se corta</small></button>
     <div id="autoPanel" class="auto-panel hidden" aria-live="polite">
@@ -1008,7 +1011,7 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
     <button id="btnAdmin" class="wide-btn adm-btn hidden">🛠 Panel de administrador</button>
     <ul class="pro-list">
       <li><span class="pro-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 13l3.5-4.5"/><path d="M3.5 6.5l1.6 1.4M20.5 6.5l-1.6 1.4M12 2v2.2"/></svg></span><span>Skins <b>Leyendas de Sala</b>: Crunch, Stack, Reverb y Heladera</span></li>
-      <li><span class="pro-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a4 4 0 1 1 0 8c-3 0-5-8-12-8a4 4 0 1 0 0 8c7 0 9-8 12-8z"/></svg></span><span>Links de la nube <b>sin vencimiento</b> <span class="meta">(Gratis: 7 días)</span></span></li>
+      <li><span class="pro-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a4 4 0 1 1 0 8c-3 0-5-8-12-8a4 4 0 1 0 0 8c7 0 9-8 12-8z"/></svg></span><span>Links de la nube <b>sin vencimiento</b> <span class="meta">(Gratis: 48 horas)</span></span></li>
       <li><span class="pro-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg></span><span><b>Notas ilimitadas</b> por tema <span class="meta">(Gratis: 3)</span></span></li>
       <li><span class="pro-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v6l-3 7M12 13l3 7M7 10l5-2 5 2"/></svg></span><span><b>Avatares animados</b> que bailan con tu banda: Rock, Metal, Folklore, Pop/Indie y Cumbia</span></li>
       <li><span class="pro-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg></span><span>Usalo en <b>2 celulares</b> con el mismo código</span></li>
@@ -1350,9 +1353,12 @@ const extFor = (mime) => /mp4|aac|m4a/.test(mime) ? 'm4a' : /ogg/.test(mime) ? '
    - 15 s seguidos por debajo del umbral = fin del tema (charla entre canciones).
    - Fragmentos con menos de 30 s de música se descartan solos (afinaciones, charlas). */
 const AUTO = { DELAY: 6, START: 4, END: 15, MIN: 30 };
-// Límites por tema: Gratis 5 min, Banda PRO 9 min.
-const TOPIC_LIMIT_FREE = 5 * 60;
+// Límites por tema: Gratis 7 min (decisión confirmada), Banda PRO 9 min.
+const TOPIC_LIMIT_FREE = 7 * 60;
 const TOPIC_LIMIT_PRO = 9 * 60;
+// Límite total inicial por ensayo: Gratis 90 min / PRO 150 min.
+const SESSION_LIMIT_FREE = 90 * 60;
+const SESSION_LIMIT_PRO = 150 * 60;
 const SENS = {
   chica:  { label: 'Sala Chica',   thr: -36 },   // banda tranquila / acústico: corta más abajo
   normal: { label: 'Normal',       thr: -26 },
@@ -1383,11 +1389,12 @@ const Rec = {
   closing: [],          // grabadores de temas que se están cerrando (solape)
   nextIndex: 0,         // número del próximo tema
   accMs: 0, startedAt: 0, tick: null, autoTimer: null, wakeLock: null, mime: '',
-  hist: [], raw: [], loudSince: null, quietSince: null, kept: 0,
+  hist: [], raw: [], loudSince: null, quietSince: null, kept: 0, _totalWarning: null, _totalFinishing: false, _finishing: false,
 
   /** Segundos efectivamente grabados (sin contar pausas) */
   elapsed() { return (this.accMs + (this.state === 'recording' ? performance.now() - this.startedAt : 0)) / 1000; },
-  topicLimit() { return Plan.isPro() ? TOPIC_LIMIT_PRO : TOPIC_LIMIT_FREE; },
+  topicLimit() { return this.session?.plan === 'pro' ? TOPIC_LIMIT_PRO : TOPIC_LIMIT_FREE; },
+  totalLimit() { return this.session?.plan === 'pro' ? SESSION_LIMIT_PRO : SESSION_LIMIT_FREE; },
 
   /** Cierra un tema al alcanzar su límite y conserva el resto del ensayo. */
   cutTopicAtLimit(t) {
@@ -1423,11 +1430,13 @@ const Rec = {
     this.session = {
       id: uid(),
       name: $('#sessionName').value.trim() || defaultName(),
-      createdAt: Date.now(), durationSec: 0, marks: [], status: 'recording', mime: this.mime, mode: this.mode
+      createdAt: Date.now(), durationSec: 0, marks: [], status: 'recording', mime: this.mime, mode: this.mode,
+      plan: Plan.isPro() ? 'pro' : 'free'
     };
     await DB.put('sessions', this.session);
 
     this.accMs = 0; this.startedAt = performance.now(); this.state = 'recording';
+    this._totalWarning = null; this._totalFinishing = false; this._finishing = false;
     this.closing = []; this.kept = 0; this.resetAuto();
     if (this.mode === 'manual') {
       AudioEngine.setDelay(0);
@@ -1441,7 +1450,7 @@ const Rec = {
     this.autoTimer = setInterval(() => this.autoStep(), 100);
 
     keepAwake(true);
-    this.tick = setInterval(() => this.onTick(), 250);
+    this.tick = setInterval(() => this.onTick(), 100);
     $('#markList').innerHTML = '';
     updateRecUI();
     show('recording');
@@ -1498,6 +1507,7 @@ const Rec = {
   /** ✋ MARCAR NUEVO TEMA: guarda el segundo exacto y abre un tema nuevo sin cortar la grabación */
   mark() {
     if (this.state !== 'recording' || this.mode !== 'manual') return;
+    if (this.elapsed() >= this.totalLimit()) { this.finish(); return; }
     const t = this.elapsed();
     const n = this.nextIndex++;
     this.session.marks.push(Math.round(t * 100) / 100);
@@ -1608,6 +1618,7 @@ const Rec = {
   },
 
   togglePause() {
+    if (this.state === 'paused' && this.elapsed() >= this.totalLimit()) { this.finish(); return; }
     if (this.state === 'recording') {
       this.accMs += performance.now() - this.startedAt;
       this.state = 'paused';
@@ -1623,9 +1634,12 @@ const Rec = {
   },
 
   async finish() {
-    if (this.state !== 'recording' && this.state !== 'paused') return;
+    if (this._finishing || (this.state !== 'recording' && this.state !== 'paused')) return;
+    this._finishing = true;
     const wasRecording = this.state === 'recording';
-    const t = this.elapsed();
+    // El cierre puede dispararse hasta 100 ms después del tick del límite.
+    // El tiempo declarado nunca debe superar el máximo del plan.
+    let t = Math.min(this.elapsed(), this.totalLimit());
     clearInterval(this.autoTimer);
 
     // 🤖 Si hay un tema sonando: esperamos los 6 s de demora para no perder el final
@@ -1633,12 +1647,20 @@ const Rec = {
     if (this.mode === 'auto' && this.cur) {
       autoTail = this.cur; this.cur = null;
       const music = (this.quietSince ?? t) - autoTail.musicStart;
-      autoTail.seg.endSec = Math.max(autoTail.seg.startSec + 1, t);
       autoTail.discard = music < AUTO.MIN;
       if (wasRecording && !autoTail.discard) {
-        overlay('Guardando los últimos segundos…');
-        await new Promise(r => setTimeout(r, AUTO.DELAY * 1000));
+        // El cierre automático conserva hasta 6 s de cola, pero nunca supera
+        // el límite total del plan. El tiempo extra se incluye en la duración.
+        const tailMs = Math.min(AUTO.DELAY * 1000, Math.max(0, (this.totalLimit() - t) * 1000));
+        if (tailMs > 0) {
+          overlay('Guardando los últimos segundos…');
+          await new Promise(r => setTimeout(r, tailMs));
+          t = Math.min(this.totalLimit(), this.elapsed());
+        }
       }
+      // En modo automático, startSec incluye 6 s de pre-buffer: descontarlos
+      // mantiene el intervalo declarado alineado con los bytes realmente grabados.
+      autoTail.seg.endSec = Math.max(autoTail.seg.startSec + 1, t - AUTO.DELAY);
       if (!autoTail.discard) { this.kept++; this.session.marks.push(Math.round(autoTail.seg.startSec * 100) / 100); }
     }
 
@@ -1672,6 +1694,22 @@ const Rec = {
   onTick() {
     const t = this.elapsed();
     $('#clock').textContent = fmtClock(t);
+    const totalRemaining = Math.max(0, this.totalLimit() - t);
+    $('#totalLimitRemaining').textContent = fmtClock(totalRemaining);
+    $('#totalLimitMax').textContent = fmtClock(this.totalLimit());
+    if (this.state === 'recording') {
+      if (totalRemaining <= 60 && totalRemaining > 15 && this._totalWarning !== '60') {
+        this._totalWarning = '60'; toast('⏱ Queda 1 minuto de ensayo.', 3000);
+      } else if (totalRemaining <= 15 && totalRemaining > 0 && this._totalWarning !== '15') {
+        this._totalWarning = '15'; toast('⏱ Quedan 15 segundos de ensayo.', 3000);
+      }
+      if (totalRemaining <= 0 && !this._totalFinishing) {
+        this._totalFinishing = true;
+        toast('⏱ Se alcanzó el máximo total del ensayo. Guardando la grabación…', 4500);
+        this.finish();
+        return;
+      }
+    }
     if (this.state === 'recording' && this.cur) {
       const topicElapsed = this.mode === 'auto'
         ? Math.max(0, t - this.cur.musicStart)
@@ -1764,6 +1802,11 @@ function updateRecUI() {
   const paused = Rec.state === 'paused';
   $('#viewRecording').classList.toggle('paused', paused);
   $('#recState').textContent = paused ? 'EN PAUSA' : 'GRABANDO';
+  if (Rec.session) {
+    $('#totalLimit').classList.remove('hidden');
+    $('#totalLimitMax').textContent = fmtClock(Rec.totalLimit());
+    $('#totalLimitRemaining').textContent = fmtClock(Math.max(0, Rec.totalLimit() - Rec.elapsed()));
+  }
   $('#btnPause').textContent = paused ? '▶ SEGUIR' : '⏸ PAUSA';
   $('#btnMark').disabled = paused;
   const n = Rec.session ? Rec.session.marks.length : 0;
@@ -2202,7 +2245,7 @@ function renderCloud() {
   }
   $('#cloudPlan').innerHTML = Plan.isPro()
     ? '⭐ Banda PRO: el link <b>no vence</b>.'
-    : 'Plan Gratis: el link dura <b>7 días</b>. <b>⭐ Banda PRO</b> = sin vencimiento.';
+    : 'Plan Gratis: el link dura <b>48 horas</b>. <b>⭐ Banda PRO</b> = sin vencimiento.';
   if (uploading) return;
   const offline = !navigator.onLine;
   btn.classList.toggle('offline', offline);
@@ -2277,7 +2320,7 @@ async function uploadSession() {
     if(uploadError) throw uploadError;
     btn.textContent='🔎 Verificando audios…';
     await Cloud.storageAction({action:'finalize',sessionId:prepared.sessionId});
-    s.cloud={id,link:Cloud.shareLink(id),at:Date.now(),expira:pro?null:Date.now()+7*864e5};
+    s.cloud={id,link:Cloud.shareLink(id),at:Date.now(),expira:pro?null:Date.now()+48*60*60*1000};
     await DB.put('sessions',s);
     toast('✅ ¡Subido! Mandá el link a la banda',3000);
     navigator.vibrate&&navigator.vibrate([40,40,40]);
@@ -2333,7 +2376,7 @@ async function openShared(id) {
     $('#sharedName').textContent = e.nombre;
     if (e.expirado) {
       $('#sharedMeta').textContent = `Venció el ${fmtFecha(new Date(e.expira).getTime())}`;
-      box.innerHTML = `<div class="empty">⌛ Este ensayo era del plan Gratis y su link duraba 7 días.<br><br>Con <b>⭐ Banda PRO</b> los links no vencen.</div>`;
+      box.innerHTML = `<div class="empty">⌛ Este ensayo era del plan Gratis y su link duraba 48 horas.<br><br>Con <b>⭐ Banda PRO</b> los links no vencen.</div>`;
       return;
     }
     const sx = $('#sharedExpira');
