@@ -24,6 +24,8 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Type-check the complete Edge Function
+        run: deno check supabase/functions/sala-storage/index.ts
       - name: Install ffmpeg
         run: |
           sudo apt-get update
