@@ -52,7 +52,7 @@ function validateSessionMetadata(metadata: any, files: any[], plan: string) {
     const fin = Number(tema?.fin);
     const path = tema?.storage_path;
     if (!Number.isFinite(inicio) || !Number.isFinite(fin) ||
-        inicio < 0 || fin <= inicio || fin - inicio > maxTopicSeconds + 8)
+        inicio < 0 || fin <= inicio || fin - inicio > maxTopicSeconds + 2)
       return "topic_duration_limit";
     if (typeof path !== "string" || paths.has(path) ||
         !files.some((file: any) => file?.path === path))
@@ -65,7 +65,7 @@ function validateSessionMetadata(metadata: any, files: any[], plan: string) {
 
   // Los cortes pueden tener una pequeña diferencia por el cierre asíncrono
   // de MediaRecorder. No se acepta que un tema termine mucho después del total.
-  if (maxEnd > declaredDuration + 8 || maxEnd > maxSessionSeconds + 8)
+  if (maxEnd > declaredDuration + 2 || maxEnd > maxSessionSeconds + 2)
     return "session_duration_mismatch";
   if (paths.size !== files.length) return "metadata_file_mismatch";
   return null;
