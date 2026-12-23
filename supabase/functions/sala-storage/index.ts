@@ -142,12 +142,9 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
     if(body.action==="cleanup") {
       const suppliedToken=req.headers.get("x-sala-cleanup-token") || "";
       if(!suppliedToken || suppliedToken.length<32) return fail(401,"cleanup_unauthorized",origin);
-      const {data:guard,error:guardError}=await db.from("sala_cleanup_guard")
-        .select("token_hash").eq("id",1).maybeSingle();
-      if(guardError || !guard?.token_hash) return fail(503,"cleanup_not_configured",origin);
-      const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(suppliedToken));
-      const suppliedHash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");
-      if(suppliedHash!==guard.token_hash) return fail(401,"cleanup_unauthorized",origin);
+      const {data:authorized,error:authError}=await db.rpc("sala_cleanup_authorized",{p_token:suppliedToken});
+      if(authError) return fail(503,"cleanup_auth_unavailable",origin);
+      if(authorized!==true) return fail(401,"cleanup_unauthorized",origin);
 
       const {data:expired,error:expiredError}=await db.from("ensayos")
         .select("id,temas").not("expira","is",null).lte("expira",new Date().toISOString())
