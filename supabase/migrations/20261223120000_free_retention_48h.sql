@@ -19,3 +19,6 @@ begin
   return new;
 end
 $function$;
+
+-- La función se ejecuta por el trigger, no debe exponerse como RPC pública.
+revoke execute on function public._ensayo_plan() from public, anon, authenticated;
