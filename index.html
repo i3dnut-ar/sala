@@ -1011,7 +1011,7 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
     <button id="btnAdmin" class="wide-btn adm-btn hidden">🛠 Panel de administrador</button>
     <ul class="pro-list">
       <li><span class="pro-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 13l3.5-4.5"/><path d="M3.5 6.5l1.6 1.4M20.5 6.5l-1.6 1.4M12 2v2.2"/></svg></span><span>Skins <b>Leyendas de Sala</b>: Crunch, Stack, Reverb y Heladera</span></li>
-      <li><span class="pro-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a4 4 0 1 1 0 8c-3 0-5-8-12-8a4 4 0 1 0 0 8c7 0 9-8 12-8z"/></svg></span><span>Links de la nube <b>sin vencimiento</b> <span class="meta">(Gratis: 7 días)</span></span></li>
+      <li><span class="pro-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a4 4 0 1 1 0 8c-3 0-5-8-12-8a4 4 0 1 0 0 8c7 0 9-8 12-8z"/></svg></span><span>Links de la nube <b>sin vencimiento</b> <span class="meta">(Gratis: 48 horas)</span></span></li>
       <li><span class="pro-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg></span><span><b>Notas ilimitadas</b> por tema <span class="meta">(Gratis: 3)</span></span></li>
       <li><span class="pro-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v6l-3 7M12 13l3 7M7 10l5-2 5 2"/></svg></span><span><b>Avatares animados</b> que bailan con tu banda: Rock, Metal, Folklore, Pop/Indie y Cumbia</span></li>
       <li><span class="pro-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg></span><span>Usalo en <b>2 celulares</b> con el mismo código</span></li>
@@ -2245,7 +2245,7 @@ function renderCloud() {
   }
   $('#cloudPlan').innerHTML = Plan.isPro()
     ? '⭐ Banda PRO: el link <b>no vence</b>.'
-    : 'Plan Gratis: el link dura <b>7 días</b>. <b>⭐ Banda PRO</b> = sin vencimiento.';
+    : 'Plan Gratis: el link dura <b>48 horas</b>. <b>⭐ Banda PRO</b> = sin vencimiento.';
   if (uploading) return;
   const offline = !navigator.onLine;
   btn.classList.toggle('offline', offline);
@@ -2320,7 +2320,7 @@ async function uploadSession() {
     if(uploadError) throw uploadError;
     btn.textContent='🔎 Verificando audios…';
     await Cloud.storageAction({action:'finalize',sessionId:prepared.sessionId});
-    s.cloud={id,link:Cloud.shareLink(id),at:Date.now(),expira:pro?null:Date.now()+7*864e5};
+    s.cloud={id,link:Cloud.shareLink(id),at:Date.now(),expira:pro?null:Date.now()+48*60*60*1000};
     await DB.put('sessions',s);
     toast('✅ ¡Subido! Mandá el link a la banda',3000);
     navigator.vibrate&&navigator.vibrate([40,40,40]);
@@ -2376,7 +2376,7 @@ async function openShared(id) {
     $('#sharedName').textContent = e.nombre;
     if (e.expirado) {
       $('#sharedMeta').textContent = `Venció el ${fmtFecha(new Date(e.expira).getTime())}`;
-      box.innerHTML = `<div class="empty">⌛ Este ensayo era del plan Gratis y su link duraba 7 días.<br><br>Con <b>⭐ Banda PRO</b> los links no vencen.</div>`;
+      box.innerHTML = `<div class="empty">⌛ Este ensayo era del plan Gratis y su link duraba 48 horas.<br><br>Con <b>⭐ Banda PRO</b> los links no vencen.</div>`;
       return;
     }
     const sx = $('#sharedExpira');
