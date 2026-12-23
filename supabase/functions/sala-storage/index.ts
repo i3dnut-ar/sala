@@ -34,7 +34,7 @@ const allowedMime = new Set(["audio/mp4","audio/x-m4a","audio/aac","audio/webm",
  * duraciones omitidas y límites superados en el flujo normal.
  */
 function validateSessionMetadata(metadata: any, files: any[], plan: string) {
-  const maxTopicSeconds = plan === "pro" ? 9 * 60 : 5 * 60;
+  const maxTopicSeconds = plan === "pro" ? 9 * 60 : 7 * 60;
   const maxSessionSeconds = plan === "pro" ? SESSION_LIMIT_PRO : SESSION_LIMIT_FREE;
   const declaredDuration = Number(metadata?.duracion);
   const temas = metadata?.temas;
@@ -80,7 +80,7 @@ function validateSessionMetadata(metadata: any, files: any[], plan: string) {
  * ni ofrece una prueba criptográfica contra archivos deliberadamente reescritos.
  */
 async function validateUploadedAudioDurations(db: any, files: any[], metadata: any, plan: string) {
-  const maxTopicSeconds = plan === "pro" ? 9 * 60 : 5 * 60;
+  const maxTopicSeconds = plan === "pro" ? 9 * 60 : 7 * 60;
   const maxSessionSeconds = plan === "pro" ? SESSION_LIMIT_PRO : SESSION_LIMIT_FREE;
   const declaredDuration = Number(metadata?.duracion);
   const topics = new Map<string, any>(
