@@ -214,10 +214,10 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
           id:session.ensayo_id,nombre:String(m.nombre).slice(0,120),fecha:m.fecha,
           duracion:Number(m.duracion)||0,temas,
           codigo_pro:session.plan_snapshot==="pro"?m.codigo_pro:null,
-          // La vigencia se aplica en servidor: Gratis 7 días; PRO sin vencimiento.
+          // La vigencia se aplica en servidor: Gratis 48 horas; PRO sin vencimiento.
           expira:session.plan_snapshot==="pro"
             ? null
-            : new Date(Date.now()+7*24*60*60*1000).toISOString()
+            : new Date(Date.now()+48*60*60*1000).toISOString()
         });
         if(insertError) return fail(500,"ensayo_finalize_failed",origin);
       }
