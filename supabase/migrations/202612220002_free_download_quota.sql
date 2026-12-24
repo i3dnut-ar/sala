@@ -24,7 +24,7 @@ begin
   if found then
     return query select true, v_used, 6 - v_used;
   else
-    select downloads_used into v_used from public.sala_download_limits where ensayo_id = p_ensayo_id;
+    select limits.downloads_used into v_used from public.sala_download_limits as limits where limits.ensayo_id = p_ensayo_id;
     return query select false, v_used, 0;
   end if;
 end;
