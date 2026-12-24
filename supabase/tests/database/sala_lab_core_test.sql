@@ -1,5 +1,5 @@
 begin;
-select plan(25);
+select plan(27);
 
 -- Test fixtures are synthetic and live only inside this rolled-back test.
 insert into public.codigos_pro(codigo,banda_nombre,activo,vencimiento,dispositivos,origen)
