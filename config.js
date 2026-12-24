@@ -1,11 +1,10 @@
 /* i3dNut SALA LAB — configuración aislada.
-   No conectar este archivo a Supabase de producción.
-   La clave se completa únicamente con la anon/publishable key generada por
-   la instancia local de Supabase. No usar service_role ni secret keys. */
+   Este archivo apunta exclusivamente al proyecto Supabase LAB.
+   La publishable key es pública por diseño; nunca colocar aquí una secret/service_role key. */
 window.I3D_CONFIG = Object.freeze({
-  SUPABASE_URL: 'http://127.0.0.1:54321',
-  SUPABASE_ANON_KEY: ''
+  SUPABASE_URL: 'https://vajuymdinxiykycvmvmy.supabase.co',
+  SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_yfpkhROJ0okw5XZsl519UQ_ntZrIbBj'
 });
-if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(window.I3D_CONFIG.SUPABASE_URL)) {
-  throw new Error('SALA LAB bloqueado: solo se permite Supabase local.');
+if (window.I3D_CONFIG.SUPABASE_URL !== 'https://vajuymdinxiykycvmvmy.supabase.co') {
+  throw new Error('SALA LAB bloqueado: configuración fuera del proyecto aislado.');
 }
