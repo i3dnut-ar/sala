@@ -43,6 +43,7 @@ jobs:
         run: |
           supabase migration list --local
           supabase db lint --local --schema public
+          supabase test db
 
       - name: Verify native runtime
         run: |
