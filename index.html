@@ -2138,7 +2138,7 @@ const Cloud = {
 
   configured() {
     const remoteHttps = /^https:\/\/.+/.test(this.url);
-    const localLab = /^http:\/\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(this.url);
+    const localLab = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(this.url);
     return (remoteHttps || localLab) && this.key.length > 20 && !this.key.includes('PEGAR_ACA');
   },
 
@@ -2594,7 +2594,8 @@ function openPro(reason) {
     `<br><span class="meta">${Plan.pro.admin ? '🛠 Código de administrador · celulares ilimitados' : Plan.pro.disp >= 2 ? '📱📱 Ya está en 2 celulares (máximo)' : '📱 Lo podés cargar en 1 celular más'}</span>`;
   $('#btnAdmin').classList.toggle('hidden', !(pro && Plan.pro.admin));
   Pago.renderPend();
-  $('#proBuy').classList.toggle('hidden', pro);
+  if (LAB_MODE) { $('#proBuy').classList.add('hidden'); $('#btnAdmin').classList.add('hidden'); }
+  $('#proBuy').classList.toggle('hidden', pro || LAB_MODE);
   $('#proPrice').classList.toggle('hidden', !VENTAS.precio);
   $('#proPrice').textContent = VENTAS.precio;
   $('#btnComprobante').classList.toggle('hidden', !VENTAS.wa);
@@ -2645,6 +2646,7 @@ const Pago = {
 
   /** ¿Ya se aprobó mi pago? (silent = sin avisos si todavía no) */
   async verificar(silent) {
+    if (LAB_MODE) return false;
     const p = this.pend; if (!p || !navigator.onLine || !Cloud.configured()) return false;
     try {
       const r = await Cloud.rpc('estado_intento', { p_intento: p.intento });
@@ -2663,6 +2665,7 @@ const Pago = {
 
   /** Consulta cada 4 s durante 10 min mientras haya un pago en curso */
   poll() {
+    if (LAB_MODE) return;
     const p = this.pend;
     if (!p) return;
     if (Date.now() - p.at > 24 * 3600e3) { this.pend = null; return; }       // intentos de más de 1 día se olvidan
@@ -2683,7 +2686,8 @@ const Pago = {
 
   /** Volvió de Mercado Pago con ?pago=ID en la dirección */
   async alVolver(id, estado) {
-    history.replaceState(null, '', location.pathname);                       // limpia la dirección
+    history.replaceState(null, '', location.pathname);
+    if (LAB_MODE) return;                       // limpia la dirección
     if (estado === 'fallido') { toast('El pago no se completó. Podés intentarlo de nuevo.', 5000); openPro(); return; }
     const p = this.pend;
     if (p && p.intento === id) { openPro(); this.poll(); return; }           // es este celular: se activa solo
@@ -2702,6 +2706,7 @@ const Pago = {
   },
 
   async recuperar() {
+    if (LAB_MODE) return;
     const email = $('#recEmail').value.trim(), pago = $('#recPago').value.replace(/\D/g, '');
     if (!email || !pago) { toast('Completá el mail y el número de operación'); return; }
     try {
