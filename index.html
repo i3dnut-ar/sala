@@ -2505,6 +2505,8 @@ const VENTAS = {
   precio: typeof PRO_PRECIO !== 'undefined' ? PRO_PRECIO : '',
   wa: typeof WHATSAPP_VENTAS !== 'undefined' ? String(WHATSAPP_VENTAS).replace(/\D/g, '') : ''
 };
+// En SALA LAB, toda acción de cobro queda deshabilitada.
+const LAB_MODE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(Cloud.url);
 
 function fmtFecha(ms) { const d = new Date(ms); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`; }
 function cloudExpira(c) { return c.expira === undefined ? c.at + 7 * 864e5 : c.expira; }   // links de la v3: 7 días
@@ -2614,6 +2616,7 @@ const Pago = {
   set pend(v) { try { v ? localStorage.setItem('i3dnut-pago', JSON.stringify(v)) : localStorage.removeItem('i3dnut-pago'); } catch (e) {} },
 
   async iniciar() {
+    if (LAB_MODE) { toast('Pagos deshabilitados en SALA LAB', 3500); return; }
     if (!navigator.onLine) { toast('Necesitás internet para pagar', 3500); return; }
     if (!Cloud.configured()) { toast('⚙️ Falta configurar Supabase en config.js', 4500); return; }
     const b = $('#btnPagar'); b.disabled = true; b.textContent = 'Abriendo Mercado Pago…';
@@ -2707,6 +2710,7 @@ const Pago = {
 };
 
 $('#btnPagar').addEventListener('click', () => Pago.iniciar());
+if (LAB_MODE) { $('#btnPagar').disabled = true; $('#btnPagar').textContent = 'Pagos deshabilitados en LAB'; }
 $('#btnVerificar').addEventListener('click', () => Pago.verificar(false));
 $('#btnRecuperar').addEventListener('click', () => Pago.recuperar());
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Pago.pend) Pago.poll(); });
