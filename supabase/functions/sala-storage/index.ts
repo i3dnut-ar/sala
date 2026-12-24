@@ -12,7 +12,9 @@ const SESSION_LIMIT_PRO = 150 * 60;
 const TTL = 600;
 // SALA LAB: aceptar únicamente orígenes locales; nunca los dominios de producción.
 const isAllowedOrigin = (origin: string | null) =>
-  !origin || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  !origin ||
+  /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
+  origin === "https://i3dnut-ar.github.io";
 const cors = (origin: string | null) => ({
   ...(origin && isAllowedOrigin(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
   "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type, x-sala-cleanup-token",
@@ -25,6 +27,19 @@ const fail = (status: number, error: string, origin: string | null) => reply(sta
 const validId = (s: unknown): s is string => typeof s==="string" && /^[A-Za-z0-9]{16}$/.test(s);
 const validPath = (s: unknown, id: string) => typeof s==="string" && s.startsWith(id+"/") && !s.includes("..") && /^[A-Za-z0-9]{16}\/[0-9]{2,3}-[a-z0-9-]{1,40}\.(m4a|ogg|webm|wav)$/.test(s);
 const allowedMime = new Set(["audio/mp4","audio/x-m4a","audio/aac","audio/webm","audio/ogg","audio/wav","audio/mpeg"]);
+
+async function sha256Hex(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function activationAllowed(db: any, req: Request, device: string) {
+  const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "";
+  const subject = forwarded || device;
+  const keyHash = await sha256Hex(subject);
+  const { data, error } = await db.rpc("sala_allow_activation", { p_ip_hash: keyHash });
+  return !error && data === true;
+}
 
 /**
  * Comprueba coherencia entre la duración total declarada, la línea temporal
@@ -141,6 +156,34 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
   try { body=await req.json(); } catch { return fail(400,"invalid_json",origin); }
 
   try {
+    if (body.action === "share") {
+      const id = body.ensayoId;
+      if (!validId(id)) return fail(400, "invalid_ensayo", origin);
+      const { data, error } = await db.rpc("get_ensayo", { p_id: id });
+      if (error) return fail(500, "share_lookup_failed", origin);
+      if (!data) return fail(404, "ensayo_not_found", origin);
+      return reply(200, data, origin);
+    }
+
+    if (body.action === "activate_code" || body.action === "release_device") {
+      const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
+      const device = typeof body.deviceId === "string" ? body.deviceId : "";
+      if (!/^[A-Z0-9-]{4,40}$/.test(code) || !/^cel-[A-Za-z0-9]{20}$/.test(device))
+        return fail(400, "invalid_activation_request", origin);
+      if (!(await activationAllowed(db, req, device)))
+        return fail(429, "activation_rate_limited", origin);
+      if (body.action === "release_device") {
+        const { data, error } = await db.rpc("liberar_dispositivo", { p_codigo: code, p_device: device });
+        if (error) return fail(503, "device_release_unavailable", origin);
+        if (data !== true) return fail(409, "device_release_not_found", origin);
+        return reply(200, { ok: true }, origin);
+      }
+      const { data, error } = await db.rpc("activar_codigo", { p_codigo: code, p_device: device });
+      if (error) return fail(503, "activation_unavailable", origin);
+      if (!data?.ok) return reply(403, data || { ok: false, error: "invalido" }, origin);
+      return reply(200, data, origin);
+    }
+
     if(body.action==="cleanup") {
       const suppliedToken=req.headers.get("x-sala-cleanup-token") || "";
       if(!suppliedToken || suppliedToken.length<32) return fail(401,"cleanup_unauthorized",origin);
@@ -200,6 +243,7 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
 
       // Activar sólo después de validar toda la solicitud no privilegiada.
       if(code) {
+        if (!(await activationAllowed(db, req, device))) return fail(429, "activation_rate_limited", origin);
         const {data,error}=await db.rpc("activar_codigo",{p_codigo:code,p_device:device});
         if(error||!data?.ok) return fail(403,"plan_not_valid",origin);
       }
