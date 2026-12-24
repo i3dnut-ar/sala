@@ -59,34 +59,34 @@ select is(
 
 insert into public.ensayos(id,nombre,fecha,duracion,temas,codigo_pro)
 values
- ('LABENSAYO000001','Ensayo free LAB',now(),90,
-  '[{"nombre":"Tema de prueba","storage_path":"LABENSAYO000001/01-tema.m4a","storage_bucket":"ensayos-privado"}]'::jsonb,
+ ('LABENSAYO0000001','Ensayo free LAB',now(),90,
+  '[{"nombre":"Tema de prueba","storage_path":"LABENSAYO0000001/01-tema.m4a","storage_bucket":"ensayos-privado"}]'::jsonb,
   null),
- ('LABENSAYO000002','Ensayo PRO LAB',now(),90,
+ ('LABENSAYO0000002','Ensayo PRO LAB',now(),90,
   '[{"nombre":"Tema PRO"}]'::jsonb,
   'LAB-CODE-VALID-001');
 
 select is(
-  (select codigo_pro from public.ensayos where id='LABENSAYO000001'),
+  (select codigo_pro from public.ensayos where id='LABENSAYO0000001'),
   null::text,
   'free rehearsal does not retain a PRO code'
 );
 
 select ok(
   (select expira > now() and expira <= now() + interval '48 hours 1 minute'
-   from public.ensayos where id='LABENSAYO000001'),
+   from public.ensayos where id='LABENSAYO0000001'),
   'free rehearsal expires after 48 hours'
 );
 
 select is(
-  (select expira from public.ensayos where id='LABENSAYO000002'),
+  (select expira from public.ensayos where id='LABENSAYO0000002'),
   null::timestamptz,
   'valid PRO rehearsal does not expire'
 );
 
 select is(
-  public.get_ensayo('LABENSAYO000001')::jsonb->>'id',
-  'LABENSAYO000001',
+  public.get_ensayo('LABENSAYO0000001')::jsonb->>'id',
+  'LABENSAYO0000001',
   'active rehearsal is available by share id'
 );
 
@@ -125,19 +125,19 @@ select ok(
 );
 
 select is(
-  (select allowed from public.sala_consume_download('LABENSAYO000001')),
+  (select allowed from public.sala_consume_download('LABENSAYO0000001')),
   true,
   'download quota allows download 1'
 );
-select is((select allowed from public.sala_consume_download('LABENSAYO000001')), true, 'download quota allows download 2');
-select is((select allowed from public.sala_consume_download('LABENSAYO000001')), true, 'download quota allows download 3');
-select is((select allowed from public.sala_consume_download('LABENSAYO000001')), true, 'download quota allows download 4');
-select is((select allowed from public.sala_consume_download('LABENSAYO000001')), true, 'download quota allows download 5');
-select is((select allowed from public.sala_consume_download('LABENSAYO000001')), true, 'download quota allows download 6');
-select is((select allowed from public.sala_consume_download('LABENSAYO000001')), false, 'download quota blocks download 7');
+select is((select allowed from public.sala_consume_download('LABENSAYO0000001')), true, 'download quota allows download 2');
+select is((select allowed from public.sala_consume_download('LABENSAYO0000001')), true, 'download quota allows download 3');
+select is((select allowed from public.sala_consume_download('LABENSAYO0000001')), true, 'download quota allows download 4');
+select is((select allowed from public.sala_consume_download('LABENSAYO0000001')), true, 'download quota allows download 5');
+select is((select allowed from public.sala_consume_download('LABENSAYO0000001')), true, 'download quota allows download 6');
+select is((select allowed from public.sala_consume_download('LABENSAYO0000001')), false, 'download quota blocks download 7');
 
 select is(
-  (select downloads_used from public.sala_download_limits where ensayo_id='LABENSAYO000001'),
+  (select downloads_used from public.sala_download_limits where ensayo_id='LABENSAYO0000001'),
   6,
   'download counter never exceeds six'
 );
