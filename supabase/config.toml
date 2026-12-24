@@ -1,8 +1,8 @@
 project_id = "sala-lab"
 
-[experimental.stack]
-enabled = true
-
 [functions.sala-storage]
 # The wrapper validates the publishable key itself.
 verify_jwt = false
+
+[experimental]
+stack = true
