@@ -1,4 +1,6 @@
+# SALA LAB — runtime local experimental, sin vincular a un proyecto remoto.
+[experimental]
+stack = true
+
 [functions.sala-storage]
-# La función valida la clave sb_publishable con @supabase/server.
-# La plataforma no debe exigir un JWT de usuario antes de ejecutar el wrapper.
 verify_jwt = false
