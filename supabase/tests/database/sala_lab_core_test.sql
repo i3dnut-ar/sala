@@ -91,9 +91,15 @@ select is(
 );
 
 select is(
-  public.get_ensayo('LABENSAYO999999'),
-  null::json,
+  public.get_ensayo('LABENSAYO999999')::jsonb,
+  null::jsonb,
   'unknown rehearsal returns null'
+);
+
+select is(
+  public.liberar_dispositivo('LAB-CODE-VALID-001','cel-CCCCCCCCCCCCCCCCCCCC'),
+  true,
+  'registered device can be released'
 );
 
 -- The private helper must not be exposed as a callable public RPC.
