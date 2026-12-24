@@ -17,10 +17,10 @@ declare v_used integer;
 begin
   if p_ensayo_id is null or length(p_ensayo_id) <> 16 then raise exception 'invalid_ensayo_id'; end if;
   insert into public.sala_download_limits(ensayo_id) values (p_ensayo_id) on conflict (ensayo_id) do nothing;
-  update public.sala_download_limits
-     set downloads_used = downloads_used + 1, updated_at = now()
-   where ensayo_id = p_ensayo_id and downloads_used < 6
-  returning sala_download_limits.downloads_used into v_used;
+  update public.sala_download_limits as limits
+     set downloads_used = limits.downloads_used + 1, updated_at = now()
+   where limits.ensayo_id = p_ensayo_id and limits.downloads_used < 6
+  returning limits.downloads_used into v_used;
   if found then
     return query select true, v_used, 6 - v_used;
   else
