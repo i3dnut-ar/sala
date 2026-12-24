@@ -1,10 +1,8 @@
 project_id = "sala-lab"
 
-[functions.sala-storage]
-# La función valida la clave sb_publishable con @supabase/server.
-# La plataforma no debe exigir un JWT de usuario antes de ejecutar el wrapper.
-verify_jwt = false
+[experimental.stack]
+enabled = true
 
-# Runtime local experimental; no enlazar esta rama a un proyecto remoto.
-[experimental]
-stack = true
+[functions.sala-storage]
+# The wrapper validates the publishable key itself.
+verify_jwt = false
