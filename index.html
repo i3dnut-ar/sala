@@ -1998,7 +1998,7 @@ async function openDetail(id) {
 async function loadRemoteNotes(session) {
   if (!session.cloud || !navigator.onLine || !Cloud.configured()) return;
   try {
-    const e = await Cloud.rpc('get_ensayo', { p_id: session.cloud.id });
+    const e = await Cloud.getEnsayo(session.cloud.id);
     if (!e || Detail.session !== session) return;
     if (e.expirado) { session.cloud.vencido = true; renderCloud(); return; }
     for (const it of Detail.items.values()) {
@@ -2130,7 +2130,7 @@ function encodeWav(buf) {
    ===================================================================== */
 const Cloud = {
   url: ((window.I3D_CONFIG || {}).SUPABASE_URL || '').trim().replace(/\/+$/, ''),
-  key: ((window.I3D_CONFIG || {}).SUPABASE_ANON_KEY || '').trim(),
+  key: ((window.I3D_CONFIG || {}).SUPABASE_PUBLISHABLE_KEY || (window.I3D_CONFIG || {}).SUPABASE_ANON_KEY || '').trim(),
   // El bucket público se conserva solo para compatibilidad con métodos/ensayos históricos.
   BUCKET: 'ensayos',
   PRIVATE_BUCKET: 'ensayos-privado',
@@ -2223,7 +2223,7 @@ const Cloud = {
     await this.check(res);
   },
 
-  getEnsayo(id) { return this.rpc('get_ensayo', { p_id: id }); },
+  getEnsayo(id) { return this.storageAction({ action: 'share', ensayoId: id }); },
 
   shareLink(id) { return `${location.origin}${location.pathname}?ensayo=${encodeURIComponent(id)}`; }
 };
@@ -2544,7 +2544,7 @@ const Plan = {
     if (!code) throw new Error('Escribí tu Código PRO');
     if (!navigator.onLine) throw new Error('Necesitás internet para activar el código (una sola vez)');
     if (!Cloud.configured()) throw new Error('Falta configurar Supabase en config.js');
-    const r = await Cloud.rpc('activar_codigo', { p_codigo: code, p_device: DEVICE_ID });
+    const r = await Cloud.storageAction({ action: 'activate_code', code, deviceId: DEVICE_ID });
     if (!r || !r.ok) {
       if (r && r.error === 'limite') throw new Error(MSG_LIMITE);
       throw new Error('Código inválido o vencido. Revisalo o escribinos.');
@@ -2553,16 +2553,24 @@ const Plan = {
     this.save();
     return this.pro;
   },
-  remove() {
-    // Libera el lugar de este celular para que el código se pueda usar en otro
-    if (this.pro && navigator.onLine && Cloud.configured())
-      Cloud.rpc('liberar_dispositivo', { p_codigo: this.pro.codigo, p_device: DEVICE_ID }).catch(() => {});
+  async remove() {
+    if (!this.pro) return true;
+    if (!navigator.onLine || !Cloud.configured()) {
+      toast('Necesitás conexión para liberar el cupo PRO de este teléfono.', 4500);
+      return false;
+    }
+    await Cloud.storageAction({
+      action: 'release_device', code: this.pro.codigo, deviceId: DEVICE_ID
+    });
     this.pro = null; this.save();
+    return true;
   },
   async revalidate() {
     if (!this.pro || !navigator.onLine || !Cloud.configured()) return;
     try {
-      const r = await Cloud.rpc('activar_codigo', { p_codigo: this.pro.codigo, p_device: DEVICE_ID });
+      const r = await Cloud.storageAction({
+        action: 'activate_code', code: this.pro.codigo, deviceId: DEVICE_ID
+      });
       if (!r || !r.ok) {
         this.pro = null; this.save(); applyPlanUI();
         toast(r && r.error === 'limite' ? '⭐ ' + MSG_LIMITE : '⭐ Tu código PRO venció o fue desactivado', 5000);
@@ -2738,9 +2746,16 @@ $('#btnActivar').addEventListener('click', async () => {
     toast('⚠️ ' + (err instanceof TypeError ? 'Sin conexión' : err.message), 5000);
   } finally { b.disabled = false; b.textContent = 'Activar código'; }
 });
-$('#btnQuitarPro').addEventListener('click', () => {
+$('#btnQuitarPro').addEventListener('click', async () => {
   if (!confirm('¿Quitar el Código PRO de este teléfono? Lo podés volver a cargar cuando quieras.')) return;
-  Plan.remove(); applyPlanUI(); openPro();
+  const button = $('#btnQuitarPro');
+  button.disabled = true;
+  try {
+    const removed = await Plan.remove();
+    if (removed) { applyPlanUI(); openPro(); }
+  } catch (err) {
+    toast('No se pudo liberar el cupo PRO. No se quitó el código de este teléfono.', 5000);
+  } finally { button.disabled = false; }
 });
 
 /* =====================================================================
