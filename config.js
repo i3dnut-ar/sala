@@ -1,15 +1,11 @@
-/* =====================================================================
-   ⚙️  CONFIGURACIÓN DE SUPABASE — i3dNut SALA
-   Este es el ÚNICO archivo que tenés que editar.
-   Pegá tus dos datos ENTRE las comillas simples, sin borrarlas.
-   Los sacás de Supabase → Project Settings → API Keys / Data API.
-   (Esta clave es pública a propósito: está hecha para ir en apps web.
-    NUNCA pegues acá la "secret" ni la "service_role".)
-   ===================================================================== */
-window.I3D_CONFIG = {
-  // Ejemplo: 'https://abcdefghijklmnop.supabase.co'
-  SUPABASE_URL: 'https://fyghfccikqntjkfmjbpf.supabase.co',
-
-  // Ejemplo: 'sb_publishable_xxxxxxxx'  (o la clave "anon" larga que empieza con eyJ...)
-  SUPABASE_ANON_KEY: 'sb_publishable_6KjgF2hPA1-Ul-5hyKARhA_EQs8KywF'
-};
+/* i3dNut SALA LAB — configuración aislada.
+   No conectar este archivo a Supabase de producción.
+   La clave se completa únicamente con la anon/publishable key generada por
+   la instancia local de Supabase. No usar service_role ni secret keys. */
+window.I3D_CONFIG = Object.freeze({
+  SUPABASE_URL: 'http://127.0.0.1:54321',
+  SUPABASE_ANON_KEY: ''
+});
+if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(window.I3D_CONFIG.SUPABASE_URL)) {
+  throw new Error('SALA LAB bloqueado: solo se permite Supabase local.');
+}
