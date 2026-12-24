@@ -5,7 +5,7 @@ on:
     branches:
       - lab/sala-isolated
     paths:
-      - "supabase/config.toml"
+      - "supabase/**"
       - ".github/workflows/sala-lab-native-runtime.yml"
   workflow_dispatch:
 
@@ -15,7 +15,7 @@ permissions:
 jobs:
   native-runtime:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     env:
       SUPABASE_NATIVE_POSTGRES_USER: runner
     steps:
@@ -32,12 +32,19 @@ jobs:
           supabase --version
           id
           getconf GNU_LIBC_VERSION
-          tar --version | head -n 1
 
       - name: Start isolated local Supabase stack
         run: supabase start --runtime native
 
-      - name: Verify runtime is native
+      - name: Rebuild LAB database from migrations only
+        run: supabase db reset
+
+      - name: Verify local schema and migration history
+        run: |
+          supabase migration list
+          supabase db lint --local --schema public
+
+      - name: Verify native runtime
         run: |
           supabase stack status --output-format json > /tmp/sala-stack-status.json
           cat /tmp/sala-stack-status.json
