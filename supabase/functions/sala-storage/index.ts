@@ -10,9 +10,9 @@ const MAX_FILES = 60;
 const SESSION_LIMIT_FREE = 90 * 60;
 const SESSION_LIMIT_PRO = 150 * 60;
 const TTL = 600;
-const ORIGINS = new Set(["https://i3dnut-ar.github.io", "https://i3dnut.netlify.app"]);
+// SALA LAB: aceptar únicamente orígenes locales; nunca los dominios de producción.
 const isAllowedOrigin = (origin: string | null) =>
-  !origin || ORIGINS.has(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  !origin || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 const cors = (origin: string | null) => ({
   ...(origin && isAllowedOrigin(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
   "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type, x-sala-cleanup-token",
