@@ -183,10 +183,10 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       let plan="free";
       if(code) {
         if(!/^cel-[A-Za-z0-9]{20}$/.test(device)) return fail(403,"plan_not_valid",origin);
-        const {data,error}=await db.rpc("activar_codigo",{p_codigo:code,p_device:device});
-        if(error||!data?.ok) return fail(403,"plan_not_valid",origin);
         plan="pro";
       }
+      // Rechazar metadatos y archivos inválidos antes de registrar el dispositivo
+      // en el código PRO. Un intento fallido no debe consumir uno de sus dos cupos.
       const metadataError=validateSessionMetadata(metadata,files as any[],plan);
       if(metadataError) return fail(400,metadataError,origin);
 
@@ -197,6 +197,12 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
         total+=f.size;
       }
       if(total>MAX_TOTAL_BYTES) return fail(413,"payload_too_large",origin);
+
+      // Activar sólo después de validar toda la solicitud no privilegiada.
+      if(code) {
+        const {data,error}=await db.rpc("activar_codigo",{p_codigo:code,p_device:device});
+        if(error||!data?.ok) return fail(403,"plan_not_valid",origin);
+      }
 
       const expected=(files as any[]).map(f=>({path:f.path,contentType:f.contentType,size:f.size}));
       const {data:session,error:sessionError}=await db.from("sala_upload_sessions").insert({
