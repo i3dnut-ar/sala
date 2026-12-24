@@ -11,8 +11,10 @@ const SESSION_LIMIT_FREE = 90 * 60;
 const SESSION_LIMIT_PRO = 150 * 60;
 const TTL = 600;
 const ORIGINS = new Set(["https://i3dnut-ar.github.io", "https://i3dnut.netlify.app"]);
+const isAllowedOrigin = (origin: string | null) =>
+  !origin || ORIGINS.has(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 const cors = (origin: string | null) => ({
-  "Access-Control-Allow-Origin": origin && ORIGINS.has(origin) ? origin : "https://i3dnut-ar.github.io",
+  ...(origin && isAllowedOrigin(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
   "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type, x-sala-cleanup-token",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
@@ -130,7 +132,7 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
   const origin = req.headers.get("origin");
   if (req.method==="OPTIONS") return new Response("ok",{headers:cors(origin)});
   if (req.method!=="POST") return fail(405,"method_not_allowed",origin);
-  if (origin && !ORIGINS.has(origin)) return fail(403,"origin_not_allowed",origin);
+  if (origin && !isAllowedOrigin(origin)) return fail(403,"origin_not_allowed",origin);
 
   // La clave publicable se valida con @supabase/server. Las operaciones
   // privilegiadas quedan confinadas a este backend, nunca al navegador.
