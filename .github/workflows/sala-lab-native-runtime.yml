@@ -41,7 +41,7 @@ jobs:
 
       - name: Verify local schema and migration history
         run: |
-          supabase migration list
+          supabase migration list --local
           supabase db lint --local --schema public
 
       - name: Verify native runtime
@@ -52,4 +52,4 @@ jobs:
 
       - name: Stop local stack
         if: always()
-        run: supabase stop --no-backup || true
+        run: supabase stop || true
