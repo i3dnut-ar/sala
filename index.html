@@ -2136,7 +2136,11 @@ const Cloud = {
   PRIVATE_BUCKET: 'ensayos-privado',
   MAX_BYTES: 50 * 1024 * 1024,       // límite por archivo del plan gratis de Supabase
 
-  configured() { return /^https:\/\/.+/.test(this.url) && this.key.length > 20 && !this.key.includes('PEGAR_ACA'); },
+  configured() {
+    const remoteHttps = /^https:\/\/.+/.test(this.url);
+    const localLab = /^http:\/\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(this.url);
+    return (remoteHttps || localLab) && this.key.length > 20 && !this.key.includes('PEGAR_ACA');
+  },
 
   /** Las claves nuevas (sb_publishable_…) van solo en "apikey"; las viejas (anon, eyJ…) también en Authorization */
   headers(extra = {}) {
