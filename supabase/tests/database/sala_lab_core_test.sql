@@ -1,5 +1,5 @@
 begin;
-select plan(15);
+select plan(25);
 
 -- Test fixtures are synthetic and live only inside this rolled-back test.
 insert into public.codigos_pro(codigo,banda_nombre,activo,vencimiento,dispositivos,origen)
@@ -100,6 +100,46 @@ select is(
   public.liberar_dispositivo('LAB-CODE-VALID-001','cel-CCCCCCCCCCCCCCCCCCCC'),
   true,
   'registered device can be released'
+);
+
+-- Private Storage and quota checks: all fixtures remain inside this rollback.
+select is(
+  (select public from storage.buckets where id='ensayos-privado'),
+  false,
+  'rehearsal bucket is private'
+);
+
+select ok(
+  not has_table_privilege('anon','public.sala_upload_sessions','SELECT'),
+  'anon cannot read upload sessions'
+);
+
+select ok(
+  not has_function_privilege('anon','public.sala_consume_download(text)','EXECUTE'),
+  'anon cannot consume download quota directly'
+);
+
+select ok(
+  has_function_privilege('service_role','public.sala_consume_download(text)','EXECUTE'),
+  'service role can consume download quota'
+);
+
+select is(
+  (select allowed from public.sala_consume_download('LABENSAYO000001')),
+  true,
+  'download quota allows download 1'
+);
+select is((select allowed from public.sala_consume_download('LABENSAYO000001')), true, 'download quota allows download 2');
+select is((select allowed from public.sala_consume_download('LABENSAYO000001')), true, 'download quota allows download 3');
+select is((select allowed from public.sala_consume_download('LABENSAYO000001')), true, 'download quota allows download 4');
+select is((select allowed from public.sala_consume_download('LABENSAYO000001')), true, 'download quota allows download 5');
+select is((select allowed from public.sala_consume_download('LABENSAYO000001')), true, 'download quota allows download 6');
+select is((select allowed from public.sala_consume_download('LABENSAYO000001')), false, 'download quota blocks download 7');
+
+select is(
+  (select downloads_used from public.sala_download_limits where ensayo_id='LABENSAYO000001'),
+  6,
+  'download counter never exceeds six'
 );
 
 -- The private helper must not be exposed as a callable public RPC.
