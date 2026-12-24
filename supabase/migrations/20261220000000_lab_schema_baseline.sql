@@ -62,7 +62,7 @@ alter table public.notas enable row level security;
 create or replace function public._codigo_ok(p text)
 returns boolean
 language sql stable security definer
-set search_path = 'public'
+set search_path = ''
 as $$
   select exists (
     select 1 from public.codigos_pro
@@ -75,7 +75,7 @@ $$;
 create or replace function public._ensayo_plan()
 returns trigger
 language plpgsql security definer
-set search_path = 'public'
+set search_path = ''
 as $$
 begin
   if new.codigo_pro is not null and public._codigo_ok(new.codigo_pro) then
@@ -128,5 +128,6 @@ on public.notas for insert to anon, authenticated
 with check (public._nota_permitida(ensayo_id, tema_n));
 
 revoke all on function public._ensayo_plan() from public, anon, authenticated;
+revoke all on function public._codigo_ok(text) from public, anon, authenticated;
 
 commit;
