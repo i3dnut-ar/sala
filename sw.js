@@ -1,85 +1,83 @@
-/* =========================================================
-   i3dNut SALA — Service Worker v7
-   - La app se guarda en el teléfono: abre sin señal (Modo Avión).
-   - Supabase (subidas, links, audios en la nube, pagos con Mercado Pago): SIEMPRE por la red
-     (NetworkOnly). Nunca se guarda en caché ni bloquea el modo offline.
-   - config.js y ventas.js → NetworkFirst: con señal baja lo último que editaste en GitHub
-     (claves, precio en pesos, link de Mercado Pago, WhatsApp); sin señal usa la copia
-     guardada, así la app abre igual 100% offline.
-   Para publicar una versión nueva, cambiá el número de CACHE.
-   ========================================================= */
-const CACHE = 'i3dnut-sala-v9';
+/* i3dNut SALA — Service Worker v10
+   Navegación y HTML: red primero para evitar servir interfaces antiguas.
+   Offline: fallback a la última copia válida de index.html.
+   Recursos estáticos: caché primero. Supabase nunca pasa por la caché.
+*/
+const CACHE = 'i3dnut-sala-v10';
 const ASSETS = [
-  './',
-  './index.html',
-  './config.js',
-  './ventas.js',
-  './manifest.webmanifest',
-  './icon-192.png',
-  './icon-512.png',
-  './apple-touch-icon.png',
-  './logo-sala.png',
-  './privacidad.html'
+  './', './index.html', './config.js', './ventas.js',
+  './manifest.webmanifest', './icon-192.png', './icon-512.png',
+  './apple-touch-icon.png', './logo-sala.png', './privacidad.html'
 ];
-
-// Instalación: descarga TODOS los archivos frescos (sin la caché vieja del navegador)
-// (config.js y ventas.js son opcionales: si falta alguno, la app igual queda instalada offline)
 const OPCIONALES = ['./config.js', './ventas.js', './privacidad.html'];
-self.addEventListener('install', (event) => {
+
+self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((c) => Promise.all(ASSETS.map((url) =>
-        c.add(new Request(url, { cache: 'reload' })).catch((err) => {
-          if (!OPCIONALES.includes(url)) throw err;          // los archivos de la app sí son obligatorios
+      .then(cache => Promise.all(ASSETS.map(url =>
+        cache.add(new Request(url, { cache: 'reload' })).catch(err => {
+          if (!OPCIONALES.includes(url)) throw err;
         })
       )))
       .then(() => self.skipWaiting())
   );
 });
 
-// Activación: borra las cachés v1–v5 y toma el control de inmediato
-self.addEventListener('activate', (event) => {
+self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(keys => Promise.all(keys
+        .filter(key => key.startsWith('i3dnut-sala-') && key !== CACHE)
+        .map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  const url = new URL(req.url);
+async function networkFirst(request, fallbackKey) {
+  try {
+    const response = await fetch(request, { cache: 'no-store' });
+    if (response && response.ok) {
+      const copy = response.clone();
+      caches.open(CACHE).then(cache => cache.put(fallbackKey, copy)).catch(() => {});
+    }
+    return response;
+  } catch (error) {
+    const cached = await caches.match(fallbackKey);
+    if (cached) return cached;
+    throw error;
+  }
+}
 
-  // 1) Supabase u otro dominio externo → NetworkOnly (el SW no intercepta nada)
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+
+  if (url.origin !== self.location.origin || request.method !== 'GET') return;
   if (url.hostname.endsWith('.supabase.co') || url.hostname.endsWith('.supabase.in')) return;
-  if (url.origin !== self.location.origin) return;
-  if (req.method !== 'GET') return;
 
-  // 2) config.js / ventas.js → red primero, caché si no hay señal
-  const editable = ['/config.js', '/ventas.js', '/manifest.webmanifest'].find((f) => url.pathname.endsWith(f));
+  const editable = ['/config.js', '/ventas.js', '/manifest.webmanifest']
+    .find(path => url.pathname.endsWith(path));
   if (editable) {
-    const key = '.' + editable;
-    event.respondWith(
-      fetch(req, { cache: 'no-store' })
-        .then((res) => {
-          if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(key, copy)); }
-          return res;
-        })
-        .catch(() => caches.match(key))
-    );
+    event.respondWith(networkFirst(request, '.' + editable));
     return;
   }
 
-  // 3) Todo lo demás → caché primero (offline-first). Los links ?ensayo=ID abren el mismo index.html.
+  // Las páginas HTML siempre intentan obtener la versión publicada.
+  if (request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
+    event.respondWith(networkFirst(request, './index.html').catch(() =>
+      caches.match('./index.html').then(cached => cached || Response.error())
+    ));
+    return;
+  }
+
+  // Imágenes, iconos y demás recursos estáticos: caché primero con fallback de red.
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((cached) => {
-      if (cached) return cached;
-      return fetch(req)
-        .then((res) => {
-          if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
-          return res;
-        })
-        .catch(() => (req.mode === 'navigate' ? caches.match('./index.html') : Response.error()));
-    })
+    caches.match(request).then(cached => cached || fetch(request).then(response => {
+      if (response && response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE).then(cache => cache.put(request, copy)).catch(() => {});
+      }
+      return response;
+    }).catch(() => Response.error()))
   );
 });
