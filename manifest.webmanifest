@@ -1,7 +1,7 @@
 {
-  "name": "i3dNut SALA",
-  "short_name": "i3dNut Sala",
-  "description": "Grabá tus ensayos sin señal, marcá cada tema y compartilo con tu banda.",
+  "name": "i3dNut SALA LAB",
+  "short_name": "SALA LAB",
+  "description": "Entorno de pruebas aislado de i3dNut SALA.",
   "lang": "es-AR",
   "id": "./",
   "start_url": "./",
