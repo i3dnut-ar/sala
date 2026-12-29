@@ -2294,7 +2294,8 @@ async function uploadSession() {
     btn.textContent = '🔐 Autorizando subida…';
     const prepared = await Cloud.storageAction({
       action:'prepare', ensayoId:id, files,
-      device_id:DEVICE_ID, codigo_pro:pro ? proCode : null,
+      device_id:DEVICE_ID, device_token:PUSH_DEVICE_TOKEN,
+      codigo_pro:pro ? proCode : null,
       metadata:{nombre:s.name.slice(0,120),fecha:new Date(s.createdAt).toISOString(),
         duracion:Math.round(s.durationSec||0),temas,codigo_pro:pro?proCode:null}
     });
@@ -2489,12 +2490,24 @@ const FREE_NOTAS = 3;                                 // notas por tema en el pl
 const DEVICE_ID = (() => {
   let d = null;
   try { d = localStorage.getItem('i3dnut-device'); } catch (e) {}
-  if (!d) {
+  if (!/^cel-[A-Za-z0-9]{20}$/.test(d || '')) {
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
     d = 'cel-' + Array.from(crypto.getRandomValues(new Uint8Array(20)), b => abc[b % abc.length]).join('');
     try { localStorage.setItem('i3dnut-device', d); } catch (e) {}
   }
   return d;
+})();
+/* Credencial privada y persistente del dispositivo; nunca se incluye en enlaces. */
+const PUSH_DEVICE_TOKEN = (() => {
+  const key = 'i3dnut-push-device-token';
+  let token = '';
+  try { token = localStorage.getItem(key) || ''; } catch (e) {}
+  if (!/^[a-f0-9]{64}$/.test(token)) {
+    token = Array.from(crypto.getRandomValues(new Uint8Array(32)), b =>
+      b.toString(16).padStart(2, '0')).join('');
+    try { localStorage.setItem(key, token); } catch (e) {}
+  }
+  return token;
 })();
 const MSG_LIMITE = 'Este código Banda PRO ya alcanzó el límite máximo de 2 celulares.';
 const VENTAS = {
