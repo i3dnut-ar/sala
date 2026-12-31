@@ -4,6 +4,8 @@ on:
   pull_request:
     branches:
       - fix/lab-device-identity-guard
+      - feature/lab-separation-ui
+      - feature/lab-fixture-playback-ui
     paths:
       - "index.html"
       - ".github/workflows/sala-separation-ui-validation.yml"
