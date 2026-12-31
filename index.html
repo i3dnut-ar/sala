@@ -2454,45 +2454,57 @@ async function startFixtureSeparation(button, card) {
   }
   const panel = card.querySelector('[data-separation-box]');
   const status = panel.querySelector('[data-separation-status]');
+  if (panel.querySelector('[data-fixture-cleanup]')) {
+    status.textContent = 'Primero limpiá el fixture anterior para iniciar otra prueba.';
+    return;
+  }
   button.disabled = true;
   button.textContent = '⏳ Generando cuatro audios…';
   try {
     const auth = { ensayo_id: session.cloud.id, device_id: DEVICE_ID, device_token: PUSH_DEVICE_TOKEN };
     const created = await Cloud.fixtureAction({ ...auth, action: 'create' });
     if (!created.ok || !created.job?.id) throw new Error('El harness no devolvió un trabajo de prueba válido.');
-    status.textContent = 'Cuatro WAV de prueba generados. Consultando URLs privadas…';
-    const state = await updateSeparationStatus(created.job.id, session.cloud.id, panel);
-    if (state !== 'completed') throw new Error('No se pudieron recuperar los cuatro audios de prueba.');
-    button.textContent = '✔ Prueba de audio lista';
+
+    // Instalar la limpieza inmediatamente después de create: status/results/render pueden fallar.
+    const jobId = created.job.id;
     const cleanup = document.createElement('button');
     cleanup.type = 'button';
     cleanup.className = 'separation-btn';
-    cleanup.dataset.fixtureCleanup = created.job.id;
+    cleanup.dataset.fixtureCleanup = jobId;
     cleanup.style.marginTop = '8px';
     cleanup.textContent = '🧹 Limpiar audios de prueba';
     cleanup.addEventListener('click', async () => {
       cleanup.disabled = true;
       cleanup.textContent = 'Limpiando…';
       try {
-        await Cloud.fixtureAction({ ...auth, action: 'cleanup', job_id: created.job.id });
+        await Cloud.fixtureAction({ ...auth, action: 'cleanup', job_id: jobId });
         panel.querySelector('[data-separation-results]').replaceChildren();
         cleanup.remove();
         status.textContent = 'Fixture eliminado de Storage y de la base LAB.';
         button.textContent = '🔊 Probar reproducción (LAB)';
+        button.disabled = false;
       } catch (error) {
         cleanup.disabled = false;
         cleanup.textContent = 'Reintentar limpieza';
         status.textContent = error?.message || 'No se pudo limpiar el fixture.';
       }
     });
-    panel.querySelector('[data-separation-results]').appendChild(cleanup);
+    panel.appendChild(cleanup);
+    button.disabled = true;
+    status.textContent = 'Cuatro WAV de prueba generados. Consultando URLs privadas…';
+    const state = await updateSeparationStatus(jobId, session.cloud.id, panel);
+    if (state !== 'completed') throw new Error('No se pudieron recuperar los cuatro audios de prueba.');
+    button.textContent = '✔ Prueba de audio lista';
+    status.textContent = 'Audios de prueba listos. Reproducí los cuatro canales o limpialos al terminar.';
     toast('Audios de prueba listos. Reproducí los cuatro canales.', 3500);
   } catch (error) {
     console.warn('SALA fixture playback', error);
     status.textContent = error?.message || 'No se pudo ejecutar la prueba de audio.';
-    button.textContent = 'Reintentar prueba LAB';
+    button.textContent = panel.querySelector('[data-fixture-cleanup]')
+      ? 'Fixture creado · limpiar antes de repetir'
+      : 'Reintentar prueba LAB';
   } finally {
-    button.disabled = false;
+    if (!panel.querySelector('[data-fixture-cleanup]')) button.disabled = false;
   }
 }
 
