@@ -2373,14 +2373,26 @@ const SEPARATION_LABELS = {
 const SEPARATION_POLL_MS = 3000;
 const SEPARATION_MAX_POLLS = 20;
 
+function newSeparationIdempotencyKey() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 async function renderSeparationResults(panel, payload) {
   const results = panel.querySelector('[data-separation-results]');
   results.replaceChildren();
+  const seenChannels = new Set();
   for (const file of payload.files || []) {
     if (!['Voz', 'Batería', 'Bajo', 'Resto'].includes(file.channel) ||
         typeof file.signedUrl !== 'string' || !/^https:\/\//.test(file.signedUrl)) {
       throw new Error('El servidor devolvió un resultado inválido.');
     }
+    if (seenChannels.has(file.channel)) throw new Error('El servidor devolvió un canal duplicado.');
+    seenChannels.add(file.channel);
     const track = document.createElement('div');
     track.className = 'separation-track';
     const label = document.createElement('b');
@@ -2392,7 +2404,7 @@ async function renderSeparationResults(panel, payload) {
     track.append(label, audio);
     results.appendChild(track);
   }
-  if (results.children.length !== 4) throw new Error('No llegaron los cuatro canales de audio.');
+  if (results.children.length !== 4 || seenChannels.size !== 4) throw new Error('No llegaron los cuatro canales de audio.');
 }
 
 async function updateSeparationStatus(jobId, ensayoId, panel) {
@@ -2408,7 +2420,7 @@ async function updateSeparationStatus(jobId, ensayoId, panel) {
     await renderSeparationResults(panel, payload);
     return 'completed';
   }
-  if (['failed', 'upload_review'].includes(job.status)) return 'terminal';
+  if (['failed', 'partial', 'upload_review'].includes(job.status)) return 'terminal';
   return job.status;
 }
 
@@ -2441,7 +2453,7 @@ async function startSeparation(segId, button, card) {
     session.separationJobs = session.separationJobs || {};
     let saved = session.separationJobs[segId];
     if (!saved || saved.sourcePath !== topic.storage_path) {
-      saved = { sourcePath: topic.storage_path, idempotencyKey: crypto.randomUUID() };
+      saved = { sourcePath: topic.storage_path, idempotencyKey: newSeparationIdempotencyKey() };
       session.separationJobs[segId] = saved;
       await DB.put('sessions', session);
     }
