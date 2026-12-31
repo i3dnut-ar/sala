@@ -170,6 +170,14 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
 .seg-num { font-size: .75rem; font-weight: 900; color: var(--secondary); letter-spacing: .1em; }
 .seg-name { height: 48px; font-size: 1.1rem; font-weight: 700; }
 .seg audio { width: 100%; height: 48px; }
+.separation-box { margin-top: 12px; padding: 12px; border: 1px solid var(--line, #333); border-radius: 12px; background: color-mix(in srgb, var(--card) 82%, #111); }
+.separation-btn { width: 100%; min-height: 42px; border-radius: 10px; font-weight: 800; background: var(--secondary); color: var(--on-secondary); }
+.separation-btn:disabled { opacity: .55; }
+.separation-status { margin-top: 8px; color: var(--muted); font-size: .88rem; }
+.separation-results { display: grid; gap: 10px; margin-top: 10px; }
+.separation-track { padding: 10px; border-radius: 10px; background: var(--bg, #111); }
+.separation-track b { display: block; margin-bottom: 6px; }
+.separation-track audio { width: 100%; }
 .seg-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 .seg-actions button { height: 50px; border-radius: 14px; background: color-mix(in srgb, var(--text) 8%, transparent); font-weight: 800; font-size: .9rem; }
 .seg-actions .wa { grid-column: 1 / -1; height: 58px; background: #25D366; color: #052e16; font-size: 1.05rem; }
@@ -1955,7 +1963,12 @@ async function openDetail(id) {
         <button data-act="dl">⬇ ${extFor(seg.mime).toUpperCase()}</button>
         <button data-act="wav">⬇ WAV</button>
         <button data-act="del">🗑 Borrar</button>
-      </div>`;
+      </div>
+      ${LAB_MODE ? `<div class="separation-box" data-separation-box>
+        <button type="button" class="separation-btn" data-separate>🎚 Separar pistas (PRO)</button>
+        <div class="separation-status" data-separation-status aria-live="polite"></div>
+        <div class="separation-results" data-separation-results></div>
+      </div>` : ''}`;
     const audio = card.querySelector('audio');
     fixInfiniteDuration(audio);
     // 📍 Notas de tiempo guardadas en el teléfono (y las que deje la banda en el link)
@@ -1976,6 +1989,8 @@ async function openDetail(id) {
     });
     card.querySelector('.seg-name').addEventListener('change', (e) => renameSegment(seg.id, e.target.value));
     card.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => segAction(b.dataset.act, seg.id, b, card)));
+    const separateButton = card.querySelector('[data-separate]');
+    if (separateButton) separateButton.addEventListener('click', () => startSeparation(seg.id, separateButton, card));
     box.appendChild(card);
   }
   renderCloud();
@@ -2163,6 +2178,17 @@ const Cloud = {
     return res.json();
   },
 
+  async separationAction(payload) {
+    const res = await fetch(`${this.url}/functions/v1/sala-separation`, {
+      method: 'POST',
+      headers: this.headers({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+      cache: 'no-store'
+    });
+    await this.check(res);
+    return res.json();
+  },
+
   async uploadSigned(path, token, blob) {
     const safePath = path.split('/').map(encodeURIComponent).join('/');
     const res = await fetch(`${this.url}/storage/v1/object/upload/sign/${this.PRIVATE_BUCKET}/${safePath}?token=${encodeURIComponent(token)}`, {
@@ -2328,6 +2354,133 @@ async function uploadSession() {
     else toast('⚠️ No se pudo completar la subida: '+err.message,7000);
   } finally {
     uploading=false; btn.classList.remove('busy'); renderCloud();
+  }
+}
+
+const SEPARATION_LABELS = {
+  authorized: 'Trabajo autorizado; esperando al worker.',
+  uploading: 'Enviando el audio al proveedor…',
+  uploaded: 'Audio recibido; preparando separación…',
+  submitted: 'Separación solicitada al proveedor…',
+  processing: 'Separando Voz, Batería, Bajo y Resto…',
+  downloading: 'Descargando los cuatro canales…',
+  persisted: 'Guardando los resultados privados…',
+  provider_deleted: 'Resultados guardados; cerrando el proceso…',
+  completed: 'Separación terminada.',
+  upload_review: 'El upload quedó en revisión manual. No se reintentará automáticamente.',
+  failed: 'La separación terminó con error.',
+};
+const SEPARATION_POLL_MS = 3000;
+const SEPARATION_MAX_POLLS = 20;
+
+async function renderSeparationResults(panel, payload) {
+  const results = panel.querySelector('[data-separation-results]');
+  results.replaceChildren();
+  for (const file of payload.files || []) {
+    if (!['Voz', 'Batería', 'Bajo', 'Resto'].includes(file.channel) ||
+        typeof file.signedUrl !== 'string' || !/^https:\/\//.test(file.signedUrl)) {
+      throw new Error('El servidor devolvió un resultado inválido.');
+    }
+    const track = document.createElement('div');
+    track.className = 'separation-track';
+    const label = document.createElement('b');
+    label.textContent = file.channel;
+    const audio = document.createElement('audio');
+    audio.controls = true;
+    audio.preload = 'none';
+    audio.src = file.signedUrl;
+    track.append(label, audio);
+    results.appendChild(track);
+  }
+  if (results.children.length !== 4) throw new Error('No llegaron los cuatro canales de audio.');
+}
+
+async function updateSeparationStatus(jobId, ensayoId, panel) {
+  const auth = { ensayo_id: ensayoId, device_id: DEVICE_ID, device_token: PUSH_DEVICE_TOKEN };
+  const response = await Cloud.separationAction({ ...auth, action: 'status', job_id: jobId });
+  const job = response.job;
+  const status = panel.querySelector('[data-separation-status]');
+  if (!job) throw new Error('No se encontró el trabajo de separación.');
+  status.textContent = SEPARATION_LABELS[job.status] || `Estado: ${job.status}`;
+  if (job.status === 'completed') {
+    const payload = await Cloud.separationAction({ ...auth, action: 'results', job_id: jobId });
+    if (!payload.ready) throw new Error('El trabajo figura completo, pero los resultados aún no están disponibles.');
+    await renderSeparationResults(panel, payload);
+    return 'completed';
+  }
+  if (['failed', 'upload_review'].includes(job.status)) return 'terminal';
+  return job.status;
+}
+
+async function startSeparation(segId, button, card) {
+  const session = Detail.session;
+  if (!session || !session.cloud?.id) {
+    toast('Primero subí el ensayo a SALA para habilitar la separación.', 4500);
+    return;
+  }
+  if (!Plan.isPro()) {
+    toast('La separación de pistas está disponible para Banda PRO.', 4000);
+    return;
+  }
+  if (!navigator.onLine || !Cloud.configured()) {
+    toast('Necesitás conexión y Supabase configurado para separar.', 4000);
+    return;
+  }
+  const item = Detail.items.get(segId);
+  if (!item) return;
+  const panel = card.querySelector('[data-separation-box]');
+  const status = panel.querySelector('[data-separation-status]');
+  button.disabled = true;
+  button.textContent = '⏳ Preparando separación…';
+  try {
+    const ensayo = await Cloud.getEnsayo(session.cloud.id);
+    if (!ensayo || ensayo.expirado || !Array.isArray(ensayo.temas)) throw new Error('No se pudo validar el ensayo subido.');
+    const topic = ensayo.temas.find(t => Number(t.n) === Number(item.seg.index) &&
+      t.storage_bucket === Cloud.PRIVATE_BUCKET && typeof t.storage_path === 'string');
+    if (!topic) throw new Error('No se encontró el audio privado de este tema. Volvé a subir el ensayo.');
+    session.separationJobs = session.separationJobs || {};
+    let saved = session.separationJobs[segId];
+    if (!saved || saved.sourcePath !== topic.storage_path) {
+      saved = { sourcePath: topic.storage_path, idempotencyKey: crypto.randomUUID() };
+      session.separationJobs[segId] = saved;
+      await DB.put('sessions', session);
+    }
+    const created = await Cloud.separationAction({
+      action: 'create', ensayo_id: session.cloud.id, source_path: topic.storage_path,
+      idempotency_key: saved.idempotencyKey, device_id: DEVICE_ID, device_token: PUSH_DEVICE_TOKEN
+    });
+    if (!created.job?.id) throw new Error('El servidor no devolvió el identificador del trabajo.');
+    saved.jobId = created.job.id;
+    await DB.put('sessions', session);
+    status.textContent = created.worker_dispatch === 'disabled'
+      ? 'Trabajo registrado. El worker real está deshabilitado en LAB; no se envió audio al proveedor.'
+      : 'Trabajo enviado al worker. Consultando estado…';
+    if (created.worker_dispatch === 'disabled' && created.job.status === 'authorized') {
+      button.textContent = 'Separación en espera';
+      return;
+    }
+    for (let attempt = 0; attempt < SEPARATION_MAX_POLLS; attempt++) {
+      if (!panel.isConnected) return;
+      const state = await updateSeparationStatus(saved.jobId, session.cloud.id, panel);
+      if (state === 'completed') {
+        button.textContent = '✔ Pistas separadas';
+        toast('Separación terminada. Ya podés escuchar los cuatro canales.', 3500);
+        return;
+      }
+      if (state === 'terminal') {
+        button.textContent = 'Ver estado de separación';
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, SEPARATION_POLL_MS));
+    }
+    button.textContent = 'Actualizar separación';
+    status.textContent += ' Podés volver a consultar el estado.';
+  } catch (error) {
+    console.warn('SALA separation', error);
+    status.textContent = error?.message || 'No se pudo iniciar la separación.';
+    button.textContent = 'Reintentar consulta';
+  } finally {
+    button.disabled = false;
   }
 }
 
