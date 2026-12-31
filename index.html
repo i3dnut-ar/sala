@@ -2296,7 +2296,7 @@ async function uploadSession() {
       action:'prepare', ensayoId:id, files,
       device_id:DEVICE_ID, device_token:PUSH_DEVICE_TOKEN,
       codigo_pro:pro ? proCode : null,
-      metadata:{nombre:s.name.slice(0,120),fecha:new Date(s.createdAt).toISOString(),
+      metadata:{nombre:s.name.slice(0,120),device_id:DEVICE_ID,fecha:new Date(s.createdAt).toISOString(),
         duracion:Math.round(s.durationSec||0),temas,codigo_pro:pro?proCode:null}
     });
     if(prepared.plan !== (pro ? 'pro' : 'free'))
@@ -2516,7 +2516,7 @@ const VENTAS = {
   wa: typeof WHATSAPP_VENTAS !== 'undefined' ? String(WHATSAPP_VENTAS).replace(/\D/g, '') : ''
 };
 // En SALA LAB, toda acción de cobro queda deshabilitada.
-const LAB_MODE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(Cloud.url);
+const LAB_MODE = !!((window.I3D_CONFIG || {}).LAB_MODE) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(Cloud.url);
 
 function fmtFecha(ms) { const d = new Date(ms); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`; }
 function cloudExpira(c) { return c.expira === undefined ? c.at + 7 * 864e5 : c.expira; }   // links de la v3: 7 días
