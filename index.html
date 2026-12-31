@@ -1966,6 +1966,7 @@ async function openDetail(id) {
       </div>
       ${LAB_MODE ? `<div class="separation-box" data-separation-box>
         <button type="button" class="separation-btn" data-separate>🎚 Separar pistas (PRO)</button>
+        <button type="button" class="separation-btn" data-separate-fixture style="margin-top:8px">🔊 Probar reproducción (LAB)</button>
         <div class="separation-status" data-separation-status aria-live="polite"></div>
         <div class="separation-results" data-separation-results></div>
       </div>` : ''}`;
@@ -1991,6 +1992,8 @@ async function openDetail(id) {
     card.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => segAction(b.dataset.act, seg.id, b, card)));
     const separateButton = card.querySelector('[data-separate]');
     if (separateButton) separateButton.addEventListener('click', () => startSeparation(seg.id, separateButton, card));
+    const fixtureButton = card.querySelector('[data-separate-fixture]');
+    if (fixtureButton) fixtureButton.addEventListener('click', () => startFixtureSeparation(fixtureButton, card));
     box.appendChild(card);
   }
   renderCloud();
@@ -2180,6 +2183,17 @@ const Cloud = {
 
   async separationAction(payload) {
     const res = await fetch(`${this.url}/functions/v1/sala-separation`, {
+      method: 'POST',
+      headers: this.headers({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+      cache: 'no-store'
+    });
+    await this.check(res);
+    return res.json();
+  },
+
+  async fixtureAction(payload) {
+    const res = await fetch(`${this.url}/functions/v1/sala-separation-ui-fixture`, {
       method: 'POST',
       headers: this.headers({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload),
@@ -2422,6 +2436,64 @@ async function updateSeparationStatus(jobId, ensayoId, panel) {
   }
   if (['failed', 'partial', 'upload_review'].includes(job.status)) return 'terminal';
   return job.status;
+}
+
+async function startFixtureSeparation(button, card) {
+  const session = Detail.session;
+  if (!LAB_MODE || !session?.cloud?.id) {
+    toast('La prueba de audio solo está disponible en un ensayo subido a SALA LAB.', 4000);
+    return;
+  }
+  if (!Plan.isPro()) {
+    toast('La prueba requiere un ensayo Banda PRO.', 3500);
+    return;
+  }
+  if (!navigator.onLine || !Cloud.configured()) {
+    toast('Necesitás conexión y Supabase LAB configurado.', 3500);
+    return;
+  }
+  const panel = card.querySelector('[data-separation-box]');
+  const status = panel.querySelector('[data-separation-status]');
+  button.disabled = true;
+  button.textContent = '⏳ Generando cuatro audios…';
+  try {
+    const auth = { ensayo_id: session.cloud.id, device_id: DEVICE_ID, device_token: PUSH_DEVICE_TOKEN };
+    const created = await Cloud.fixtureAction({ ...auth, action: 'create' });
+    if (!created.ok || !created.job?.id) throw new Error('El harness no devolvió un trabajo de prueba válido.');
+    status.textContent = 'Cuatro WAV de prueba generados. Consultando URLs privadas…';
+    const state = await updateSeparationStatus(created.job.id, session.cloud.id, panel);
+    if (state !== 'completed') throw new Error('No se pudieron recuperar los cuatro audios de prueba.');
+    button.textContent = '✔ Prueba de audio lista';
+    const cleanup = document.createElement('button');
+    cleanup.type = 'button';
+    cleanup.className = 'separation-btn';
+    cleanup.dataset.fixtureCleanup = created.job.id;
+    cleanup.style.marginTop = '8px';
+    cleanup.textContent = '🧹 Limpiar audios de prueba';
+    cleanup.addEventListener('click', async () => {
+      cleanup.disabled = true;
+      cleanup.textContent = 'Limpiando…';
+      try {
+        await Cloud.fixtureAction({ ...auth, action: 'cleanup', job_id: created.job.id });
+        panel.querySelector('[data-separation-results]').replaceChildren();
+        cleanup.remove();
+        status.textContent = 'Fixture eliminado de Storage y de la base LAB.';
+        button.textContent = '🔊 Probar reproducción (LAB)';
+      } catch (error) {
+        cleanup.disabled = false;
+        cleanup.textContent = 'Reintentar limpieza';
+        status.textContent = error?.message || 'No se pudo limpiar el fixture.';
+      }
+    });
+    panel.querySelector('[data-separation-results]').appendChild(cleanup);
+    toast('Audios de prueba listos. Reproducí los cuatro canales.', 3500);
+  } catch (error) {
+    console.warn('SALA fixture playback', error);
+    status.textContent = error?.message || 'No se pudo ejecutar la prueba de audio.';
+    button.textContent = 'Reintentar prueba LAB';
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function startSeparation(segId, button, card) {
