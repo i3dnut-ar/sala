@@ -1954,6 +1954,7 @@ async function openDetail(id) {
 
     const card = document.createElement('div');
     card.className = 'card seg';
+    card.dataset.segmentId = String(seg.id);
     card.innerHTML = `
       <div class="seg-num">${seg.index === 0 ? 'ANTES DEL PRIMER TEMA' : 'TEMA ' + seg.index} · ${fmtClock(seg.startSec)} → ${fmtClock(seg.endSec)} · ${fmtShort(seg.endSec - seg.startSec)}</div>
       <input class="name-input seg-name" type="text" maxlength="60" value="${esc(seg.name)}" aria-label="Nombre del tema">
@@ -2438,6 +2439,21 @@ async function updateSeparationStatus(jobId, ensayoId, panel) {
   return job.status;
 }
 
+function fixtureIdempotencyKeyFor(ensayoId, segmentId, panel) {
+  const storageKey = `sala.lab.fixture:${ensayoId}:${segmentId}`;
+  try {
+    let key = localStorage.getItem(storageKey);
+    if (!key) {
+      key = newSeparationIdempotencyKey();
+      localStorage.setItem(storageKey, key);
+    }
+    return { key, clear: () => localStorage.removeItem(storageKey) };
+  } catch {
+    panel.dataset.fixtureIdempotencyKey ||= newSeparationIdempotencyKey();
+    return { key: panel.dataset.fixtureIdempotencyKey, clear: () => delete panel.dataset.fixtureIdempotencyKey };
+  }
+}
+
 async function startFixtureSeparation(button, card) {
   const session = Detail.session;
   if (!LAB_MODE || !session?.cloud?.id) {
@@ -2462,7 +2478,8 @@ async function startFixtureSeparation(button, card) {
   button.textContent = '⏳ Generando cuatro audios…';
   try {
     const auth = { ensayo_id: session.cloud.id, device_id: DEVICE_ID, device_token: PUSH_DEVICE_TOKEN };
-    const created = await Cloud.fixtureAction({ ...auth, action: 'create' });
+    const idempotency = fixtureIdempotencyKeyFor(session.cloud.id, card.dataset.segmentId || 'unknown', panel);
+    const created = await Cloud.fixtureAction({ ...auth, action: 'create', idempotency_key: idempotency.key });
     if (!created.ok || !created.job?.id) throw new Error('El harness no devolvió un trabajo de prueba válido.');
 
     // Instalar la limpieza inmediatamente después de create: status/results/render pueden fallar.
@@ -2478,6 +2495,7 @@ async function startFixtureSeparation(button, card) {
       cleanup.textContent = 'Limpiando…';
       try {
         await Cloud.fixtureAction({ ...auth, action: 'cleanup', job_id: jobId });
+        idempotency.clear();
         panel.querySelector('[data-separation-results]').replaceChildren();
         cleanup.remove();
         status.textContent = 'Fixture eliminado de Storage y de la base LAB.';
